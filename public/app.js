@@ -1,0 +1,467 @@
+let currentUser = null;
+let activitiesCache = [];
+
+async function api(path, options = {}) {
+  const res = await fetch('/api' + path, {
+    method: options.method || 'GET',
+    headers: { 'Content-Type': 'application/json' },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* no body */ }
+  if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
+  return data;
+}
+
+/* ---------- Account area / header ---------- */
+function renderAccountArea() {
+  const desktop = document.getElementById('account-area');
+  const mobile = document.getElementById('account-area-mobile');
+  const navAdmin = document.getElementById('nav-admin');
+  const navAdminMobile = document.getElementById('nav-admin-mobile');
+
+  if (currentUser) {
+    const initials = ((currentUser.nombre[0] || '') + (currentUser.apellido[0] || '')).toUpperCase();
+    desktop.innerHTML = `<a href="#perfil" class="account-link"><span class="avatar-sm">${initials}</span>Mi perfil</a>`;
+    mobile.innerHTML = `<a href="#perfil" class="nav-link" data-hash="perfil" style="font-weight:700;">Mi perfil (${currentUser.nombre})</a>`;
+    const isAdmin = currentUser.role === 'prensa' || currentUser.role === 'superadmin';
+    navAdmin.classList.toggle('hidden-el', !isAdmin);
+    navAdminMobile.classList.toggle('hidden-el', !isAdmin);
+  } else {
+    desktop.innerHTML = `<a href="#ingresar" class="btn-header">Ingresar</a>`;
+    mobile.innerHTML = `<a href="#ingresar" class="nav-link" data-hash="ingresar" style="font-weight:700;">Ingresar</a>`;
+    navAdmin.classList.add('hidden-el');
+    navAdminMobile.classList.add('hidden-el');
+  }
+  desktop.style.display = 'flex';
+}
+
+async function refreshSession() {
+  try {
+    const data = await api('/auth/me');
+    currentUser = data.user;
+  } catch (e) {
+    currentUser = null;
+  }
+  renderAccountArea();
+}
+
+/* ---------- Home ---------- */
+async function renderHome() {
+  const newsWrap = document.getElementById('home-news');
+  try {
+    const { news } = await api('/news');
+    const latest = news.slice(0, 2);
+    newsWrap.innerHTML = latest.map(n => `
+      <div class="card">
+        ${n.image_url ? `<img src="${n.image_url}" alt="">` : ''}
+        <div class="card-body">
+          <span class="muted">${formatDate(n.published_at)}</span>
+          <h3>${escapeHtml(n.title)}</h3>
+        </div>
+      </div>`).join('') || '<p class="muted">Todavía no hay noticias cargadas.</p>';
+  } catch (e) { newsWrap.innerHTML = '<p class="muted">No se pudieron cargar las noticias.</p>'; }
+
+  try {
+    const { fixtures } = await api('/fixtures');
+    const next = fixtures.find(f => !f.resultado) || fixtures[0];
+    const card = document.getElementById('home-fixture-card');
+    if (next) {
+      document.getElementById('home-fixture-date').textContent = formatDate(next.fecha) + ' · ' + next.hora;
+      document.getElementById('home-fixture-sport').textContent = next.deporte;
+      document.getElementById('home-fixture-match').textContent = `${next.rival} — Club Derqui`;
+      card.classList.remove('hidden-el');
+    }
+  } catch (e) { /* sin fixtures, no mostramos la tarjeta */ }
+}
+
+/* ---------- Noticias ---------- */
+async function renderNoticias() {
+  const wrap = document.getElementById('noticias-list');
+  try {
+    const { news } = await api('/news');
+    wrap.innerHTML = news.map(n => `
+      <div class="card">
+        ${n.image_url ? `<img src="${n.image_url}" alt="" style="height:190px;">` : ''}
+        <div class="card-body">
+          <span class="muted">${formatDate(n.published_at)}${n.author_nombre ? ' · ' + escapeHtml(n.author_nombre) : ''}</span>
+          <h3 style="font-size:17px;">${escapeHtml(n.title)}</h3>
+          <p>${escapeHtml(n.body)}</p>
+        </div>
+      </div>`).join('') || '<p class="muted">Todavía no hay noticias cargadas.</p>';
+  } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar las noticias.</p>'; }
+}
+
+/* ---------- Eventos ---------- */
+async function renderEventos() {
+  const wrap = document.getElementById('events-list');
+  try {
+    const [{ fixtures }, { events }] = await Promise.all([api('/fixtures'), api('/events')]);
+    const items = [
+      ...fixtures.map(f => ({ fecha: f.fecha, hora: f.hora, title: `${f.deporte}: ${f.rival} vs. Club Derqui`, lugar: f.lugar })),
+      ...events.map(e => ({ fecha: e.fecha, hora: e.hora, title: e.title, lugar: e.lugar })),
+    ].sort((a, b) => (a.fecha + (a.hora||'')).localeCompare(b.fecha + (b.hora||'')));
+
+    wrap.innerHTML = items.map(it => {
+      const d = new Date(it.fecha + 'T00:00:00');
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = d.toLocaleDateString('es-AR', { month: 'short' }).toUpperCase().replace('.', '');
+      return `<div class="event-row">
+        <div class="event-date"><div class="day">${day}</div><div class="month">${month}</div></div>
+        <div><p class="title">${escapeHtml(it.title)}</p><span class="muted">${it.hora || ''}${it.lugar ? ' · ' + escapeHtml(it.lugar) : ''}</span></div>
+      </div>`;
+    }).join('') || '<p class="muted">Todavía no hay eventos cargados.</p>';
+  } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar los eventos.</p>'; }
+}
+
+/* ---------- Deportes / actividades ---------- */
+async function renderActivities() {
+  const wrap = document.getElementById('activities-list');
+  try {
+    const { activities } = await api('/activities');
+    activitiesCache = activities;
+    wrap.innerHTML = activities.map(a => `
+      <div class="activity-card">
+        <h3>${escapeHtml(a.nombre)}</h3>
+        <p>${escapeHtml(a.descripcion || '')}</p>
+        <button onclick="enroll(${a.id})" ${a.enrolled ? 'disabled' : ''} class="btn-enroll ${a.enrolled ? 'enrolled' : ''}">${a.enrolled ? '✓ Inscripto' : 'Inscribirme'}</button>
+      </div>`).join('');
+  } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar las actividades.</p>'; }
+}
+
+async function enroll(activityId) {
+  if (!currentUser) { location.hash = 'ingresar'; return; }
+  try {
+    await api(`/activities/${activityId}/enroll`, { method: 'POST' });
+    await renderActivities();
+  } catch (e) { alert(e.message); }
+}
+
+/* ---------- Perfil ---------- */
+async function renderPerfil() {
+  const out = document.getElementById('perfil-logged-out');
+  const inn = document.getElementById('perfil-logged-in');
+  if (!currentUser) { out.classList.remove('hidden-el'); inn.classList.add('hidden-el'); return; }
+  out.classList.add('hidden-el'); inn.classList.remove('hidden-el');
+
+  document.getElementById('perfil-avatar').textContent = ((currentUser.nombre[0]||'') + (currentUser.apellido[0]||'')).toUpperCase();
+  document.getElementById('perfil-nombre').textContent = currentUser.nombre + ' ' + currentUser.apellido;
+  document.getElementById('perfil-email').textContent = currentUser.email;
+  const rolePill = document.getElementById('perfil-role');
+  rolePill.textContent = { socio: 'Socio', prensa: 'Prensa / CM', superadmin: 'Superadmin' }[currentUser.role] || currentUser.role;
+  rolePill.className = 'role-pill role-' + currentUser.role;
+
+  const estadoEl = document.getElementById('perfil-cuota-estado');
+  const btn = document.getElementById('perfil-pagar-btn');
+  if (currentUser.cuota_status === 'activo') {
+    estadoEl.innerHTML = '<span class="stat-ok">Activa</span>';
+    btn.style.display = 'none';
+  } else {
+    estadoEl.innerHTML = '<span class="stat-pending">Pendiente de pago</span>';
+    btn.style.display = 'inline-block';
+  }
+  document.getElementById('perfil-desde').textContent = formatDate(currentUser.created_at);
+
+  try {
+    const { activities } = await api('/activities');
+    const mine = activities.filter(a => a.enrolled);
+    const actList = document.getElementById('perfil-actividades');
+    actList.innerHTML = mine.length
+      ? mine.map(a => `<li><span class="check">✓</span> ${escapeHtml(a.nombre)}</li>`).join('')
+      : '<li style="color:#9ca3af;">Todavía no te inscribiste a ninguna actividad. <a href="#deportes" class="link-more">Ver actividades →</a></li>';
+  } catch (e) { /* ignore */ }
+}
+
+/* ---------- Pagar cuota ---------- */
+function renderPagarCuota() {
+  const out = document.getElementById('pagar-logged-out');
+  const formWrap = document.getElementById('pagar-form-wrap');
+  const success = document.getElementById('pagar-success');
+  success.classList.add('hidden-el');
+  if (!currentUser) { out.classList.remove('hidden-el'); formWrap.classList.add('hidden-el'); return; }
+  out.classList.add('hidden-el'); formWrap.classList.remove('hidden-el');
+}
+
+/* ---------- Admin ---------- */
+let adminTab = 'noticias';
+
+function setAdminTab(tab) {
+  adminTab = tab;
+  document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.admin-panel').forEach(p => p.classList.toggle('active', p.id === 'admin-panel-' + tab));
+  loadAdminTab(tab);
+}
+
+async function renderAdmin() {
+  const noAccess = document.getElementById('admin-no-access');
+  const content = document.getElementById('admin-content');
+  const isAdmin = currentUser && (currentUser.role === 'prensa' || currentUser.role === 'superadmin');
+  if (!isAdmin) { noAccess.classList.remove('hidden-el'); content.classList.add('hidden-el'); return; }
+  noAccess.classList.add('hidden-el'); content.classList.remove('hidden-el');
+
+  document.getElementById('admin-current-role').textContent = currentUser.role === 'superadmin' ? 'Superadmin' : 'Prensa / Community Manager';
+
+  const superOnlyTabs = ['fixtures', 'eventos', 'socios', 'pagos'];
+  document.querySelectorAll('.admin-tab-btn').forEach(b => {
+    const restricted = superOnlyTabs.includes(b.dataset.tab) && currentUser.role !== 'superadmin';
+    b.classList.toggle('hidden-el', restricted);
+  });
+
+  setAdminTab(currentUser.role === 'superadmin' ? adminTab : 'noticias');
+}
+
+async function loadAdminTab(tab) {
+  if (tab === 'noticias') {
+    const { news } = await api('/news');
+    const tbody = document.querySelector('#admin-news-table tbody');
+    tbody.innerHTML = news.map(n => `
+      <tr>
+        <td>${formatDate(n.published_at)}</td>
+        <td>${escapeHtml(n.title)}</td>
+        <td>${escapeHtml((n.author_nombre || '') + ' ' + (n.author_apellido || ''))}</td>
+        <td><button class="btn-danger" onclick="deleteNews(${n.id})">Borrar</button></td>
+      </tr>`).join('');
+  }
+  if (tab === 'fixtures') {
+    const { fixtures } = await api('/fixtures');
+    const tbody = document.querySelector('#admin-fixtures-table tbody');
+    tbody.innerHTML = fixtures.map(f => `
+      <tr>
+        <td>${formatDate(f.fecha)} ${f.hora}</td>
+        <td>${escapeHtml(f.deporte)}</td>
+        <td>${escapeHtml(f.rival)}</td>
+        <td>${escapeHtml(f.resultado || '—')}</td>
+        <td><button class="btn-danger" onclick="deleteFixture(${f.id})">Borrar</button></td>
+      </tr>`).join('');
+  }
+  if (tab === 'eventos') {
+    const { events } = await api('/events');
+    const tbody = document.querySelector('#admin-events-table tbody');
+    tbody.innerHTML = events.map(e => `
+      <tr>
+        <td>${formatDate(e.fecha)} ${e.hora || ''}</td>
+        <td>${escapeHtml(e.title)}</td>
+        <td>${escapeHtml(e.lugar || '—')}</td>
+        <td><button class="btn-danger" onclick="deleteEvent(${e.id})">Borrar</button></td>
+      </tr>`).join('');
+  }
+  if (tab === 'socios') {
+    const { members } = await api('/members');
+    const tbody = document.querySelector('#admin-members-table tbody');
+    tbody.innerHTML = members.map(m => `
+      <tr>
+        <td>${escapeHtml(m.nombre + ' ' + m.apellido)}</td>
+        <td>${escapeHtml(m.email)}</td>
+        <td><span class="role-pill role-${m.role}">${m.role}</span></td>
+        <td>${m.cuota_status === 'activo' ? '<span class="stat-ok">Activa</span>' : '<span class="stat-pending">Pendiente</span>'}</td>
+        <td>${formatDate(m.created_at)}</td>
+      </tr>`).join('');
+  }
+  if (tab === 'pagos') {
+    const { payments } = await api('/payments');
+    const tbody = document.querySelector('#admin-payments-table tbody');
+    tbody.innerHTML = payments.map(p => `
+      <tr>
+        <td>${formatDate(p.created_at)}</td>
+        <td>${escapeHtml(p.nombre + ' ' + p.apellido)}</td>
+        <td>${escapeHtml(p.plan)}</td>
+        <td>${escapeHtml(p.metodo)}</td>
+        <td>${escapeHtml(p.status)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay pagos registrados.</td></tr>';
+  }
+}
+
+async function deleteNews(id) { await api(`/news/${id}`, { method: 'DELETE' }); loadAdminTab('noticias'); }
+async function deleteFixture(id) { await api(`/fixtures/${id}`, { method: 'DELETE' }); loadAdminTab('fixtures'); }
+async function deleteEvent(id) { await api(`/events/${id}`, { method: 'DELETE' }); loadAdminTab('eventos'); }
+
+/* ---------- Router ---------- */
+const VALID_VIEWS = ['home','socios','deportes','noticias','eventos','ingresar','perfil','pagar-cuota','admin'];
+
+function showView(name) {
+  if (!VALID_VIEWS.includes(name)) name = 'home';
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const el = document.getElementById('view-' + name);
+  if (el) el.classList.add('active');
+  document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active-link', a.dataset.hash === name));
+  document.getElementById('mobile-nav').classList.add('hidden');
+  document.getElementById('burger-btn').setAttribute('aria-expanded', 'false');
+  window.scrollTo(0, 0);
+
+  if (name === 'home') renderHome();
+  if (name === 'deportes') renderActivities();
+  if (name === 'noticias') renderNoticias();
+  if (name === 'eventos') renderEventos();
+  if (name === 'perfil') renderPerfil();
+  if (name === 'pagar-cuota') renderPagarCuota();
+  if (name === 'admin') renderAdmin();
+}
+
+function route() {
+  const hash = (location.hash || '#home').slice(1);
+  showView(hash);
+}
+
+/* ---------- Actions ---------- */
+function goToMembership() {
+  location.hash = currentUser ? 'pagar-cuota' : 'ingresar';
+}
+
+async function logout() {
+  await api('/auth/logout', { method: 'POST' });
+  currentUser = null;
+  renderAccountArea();
+  location.hash = 'home';
+}
+
+function setAuthTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('form-login').classList.toggle('hidden-el', !isLogin);
+  document.getElementById('form-register').classList.toggle('hidden-el', isLogin);
+  document.getElementById('tab-login').classList.toggle('active', isLogin);
+  document.getElementById('tab-register').classList.toggle('active', !isLogin);
+}
+
+/* ---------- Helpers ---------- */
+function formatDate(s) {
+  if (!s) return '';
+  const d = new Date(s.length <= 10 ? s + 'T00:00:00' : s.replace(' ', 'T') + 'Z');
+  if (isNaN(d)) return s;
+  return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function escapeHtml(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+/* ---------- Form handlers ---------- */
+document.getElementById('form-login').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const err = document.getElementById('login-error');
+  try {
+    const data = await api('/auth/login', { method: 'POST', body: {
+      email: document.getElementById('login-email').value.trim(),
+      password: document.getElementById('login-password').value,
+    }});
+    currentUser = data.user;
+    err.classList.add('hidden-el');
+    renderAccountArea();
+    location.hash = 'perfil';
+  } catch (e2) {
+    err.textContent = e2.message;
+    err.classList.remove('hidden-el');
+  }
+});
+
+document.getElementById('form-register').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const err = document.getElementById('register-error');
+  try {
+    const data = await api('/auth/register', { method: 'POST', body: {
+      nombre: document.getElementById('reg-nombre').value.trim(),
+      apellido: document.getElementById('reg-apellido').value.trim(),
+      email: document.getElementById('reg-email').value.trim(),
+      telefono: document.getElementById('reg-telefono').value.trim(),
+      password: document.getElementById('reg-password').value,
+    }});
+    currentUser = data.user;
+    err.classList.add('hidden-el');
+    renderAccountArea();
+    this.reset();
+    location.hash = 'perfil';
+  } catch (e2) {
+    err.textContent = e2.message;
+    err.classList.remove('hidden-el');
+  }
+});
+
+document.getElementById('form-pago').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const btn = document.getElementById('pagar-submit-btn');
+  const plan = document.querySelector('input[name=plan]:checked').value;
+  const metodo = document.querySelector('input[name=metodo]:checked').value;
+  btn.disabled = true;
+  btn.textContent = 'Procesando...';
+  try {
+    await api('/payments/simulate', { method: 'POST', body: { plan, metodo } });
+    const data = await api('/auth/me');
+    currentUser = data.user;
+    document.getElementById('pagar-form-wrap').classList.add('hidden-el');
+    document.getElementById('pagar-success').classList.remove('hidden-el');
+  } catch (e2) {
+    alert(e2.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Confirmar pago (simulado)';
+  }
+});
+
+document.getElementById('form-admin-news').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  await api('/news', { method: 'POST', body: {
+    title: document.getElementById('news-title').value.trim(),
+    body: document.getElementById('news-body').value.trim(),
+    image_url: document.getElementById('news-image').value.trim() || null,
+  }});
+  this.reset();
+  loadAdminTab('noticias');
+});
+
+document.getElementById('form-admin-fixture').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  await api('/fixtures', { method: 'POST', body: {
+    deporte: document.getElementById('fx-deporte').value.trim(),
+    rival: document.getElementById('fx-rival').value.trim(),
+    fecha: document.getElementById('fx-fecha').value,
+    hora: document.getElementById('fx-hora').value,
+    lugar: document.getElementById('fx-lugar').value.trim(),
+  }});
+  this.reset();
+  loadAdminTab('fixtures');
+});
+
+document.getElementById('form-admin-event').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  await api('/events', { method: 'POST', body: {
+    title: document.getElementById('ev-title').value.trim(),
+    fecha: document.getElementById('ev-fecha').value,
+    hora: document.getElementById('ev-hora').value,
+    lugar: document.getElementById('ev-lugar').value.trim(),
+  }});
+  this.reset();
+  loadAdminTab('eventos');
+});
+
+document.getElementById('form-admin-member').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const msg = document.getElementById('mem-created-msg');
+  try {
+    const data = await api('/members', { method: 'POST', body: {
+      nombre: document.getElementById('mem-nombre').value.trim(),
+      apellido: document.getElementById('mem-apellido').value.trim(),
+      email: document.getElementById('mem-email').value.trim(),
+      telefono: document.getElementById('mem-telefono').value.trim(),
+      role: document.getElementById('mem-role').value,
+      cuota_status: document.getElementById('mem-cuota').value,
+    }});
+    msg.textContent = `Socio cargado. Contraseña temporal para pasarle: ${data.temp_password}`;
+    msg.classList.remove('hidden-el');
+    this.reset();
+    loadAdminTab('socios');
+  } catch (e2) {
+    msg.textContent = e2.message;
+    msg.classList.remove('hidden-el');
+  }
+});
+
+document.getElementById('burger-btn').addEventListener('click', function () {
+  const nav = document.getElementById('mobile-nav');
+  const nowHidden = nav.classList.toggle('hidden');
+  this.setAttribute('aria-expanded', String(!nowHidden));
+});
+
+window.addEventListener('hashchange', route);
+window.addEventListener('DOMContentLoaded', async function () {
+  setAuthTab('login');
+  await refreshSession();
+  route();
+});

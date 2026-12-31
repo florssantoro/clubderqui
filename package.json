@@ -1,0 +1,18 @@
+{
+  "name": "clubderqui-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Propuesta de sitio del Club Presidente Derqui con backend real (Node + Express + SQLite): noticias, fixtures, socios y cuentas de usuario.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "seed": "node src/seed.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "bcryptjs": "^2.4.3"
+  }
+}

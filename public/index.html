@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Club Presidente Derqui — Propuesta de sitio (con backend real)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="ribbon">Prototipo con backend real (Node + Express + SQLite) — corriendo localmente. No es la página oficial del club.</div>
+
+<header>
+  <div class="header-inner">
+    <a href="#home" class="logo">
+      <img src="images/logo.png" alt="Escudo del Club Presidente Derqui">
+      <span>Club Presidente Derqui</span>
+    </a>
+
+    <nav class="desktop-nav">
+      <a href="#socios" class="nav-link" data-hash="socios">Socios</a>
+      <a href="#deportes" class="nav-link" data-hash="deportes">Deportes</a>
+      <a href="#noticias" class="nav-link" data-hash="noticias">Noticias</a>
+      <a href="#eventos" class="nav-link" data-hash="eventos">Eventos</a>
+      <a href="#admin" id="nav-admin" class="nav-link hidden-el" data-hash="admin">Administración</a>
+    </nav>
+
+    <div class="header-right">
+      <div id="account-area"></div>
+      <div class="burger-wrap">
+        <button id="burger-btn" class="burger" aria-label="Abrir menú" aria-expanded="false">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobile-nav" class="mobile-nav hidden">
+    <a href="#socios" class="nav-link" data-hash="socios">Socios</a>
+    <a href="#deportes" class="nav-link" data-hash="deportes">Deportes</a>
+    <a href="#noticias" class="nav-link" data-hash="noticias">Noticias</a>
+    <a href="#eventos" class="nav-link" data-hash="eventos">Eventos</a>
+    <a href="#admin" id="nav-admin-mobile" class="nav-link hidden-el" data-hash="admin">Administración</a>
+    <div id="account-area-mobile"></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ HOME ============ -->
+  <section id="view-home" class="view">
+    <div class="hero-wrap">
+      <div class="hero">
+        <img src="images/hero.jpg" alt="Partido de fútbol en la cancha del club">
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <span class="badge">Club Presidente Derqui</span>
+          <h1>Más que un club de barrio</h1>
+          <p>Enterate de las últimas noticias, el próximo partido y cómo sumarte a las actividades del club.</p>
+        </div>
+      </div>
+
+      <div id="home-fixture-card" class="fixture-card hidden-el">
+        <div class="fixture-left">
+          <div>
+            <h3>Próximo partido</h3>
+            <span id="home-fixture-date" class="muted"></span>
+          </div>
+          <div>
+            <span id="home-fixture-sport" class="sport"></span>
+            <p id="home-fixture-match" class="match"></p>
+          </div>
+        </div>
+        <a href="#eventos" class="btn-outline-sm">Ver calendario completo →</a>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <h2>Últimas noticias</h2>
+        <a href="#noticias" class="link-more">Ver todas →</a>
+      </div>
+      <div id="home-news" class="cards-grid"></div>
+    </div>
+
+    <div class="cta-band">
+      <div class="wrap-xs">
+        <h2>Sumate al Club</h2>
+        <p>Asociate, pagá tu cuota o inscribite a una actividad sin salir de casa.</p>
+        <div class="cta-buttons">
+          <a href="#socios" class="btn-primary">Quiero ser socio</a>
+          <a href="#deportes" class="btn-outline-white">Ver actividades</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>Multimedia</h2></div>
+      <div class="gallery-grid">
+        <img src="images/gallery1.jpg" alt="Jugadores de fútbol del club en un partido">
+        <img src="images/gallery2.jpg" alt="Jugador de fútbol del club en acción">
+        <img src="images/gallery3.jpg" alt="Equipo del club festejando">
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SOCIOS ============ -->
+  <section id="view-socios" class="view">
+    <div class="section">
+      <h1 style="font-size:28px; font-weight:800; margin-bottom:12px;">Hacete socio</h1>
+      <p style="color:var(--gray); max-width:560px; margin-bottom:12px;">"Más que un club de barrio". Te invitamos a asociarte en el club de barrio más importante de la zona.</p>
+      <p style="color:var(--gray); max-width:560px; margin-bottom:32px; font-size:13px;">Atención al socio: 0230-4483934 / 011 6737 8431 · Lun a Vie de 17:00 a 20:30hs.</p>
+
+      <div class="plans-grid">
+        <div class="plan-card">
+          <h3>Plan Individual</h3>
+          <p class="plan-price">[$ A definir]<span> /mes</span></p>
+          <ul class="plan-list">
+            <li>✓ Acceso a todas las disciplinas</li>
+            <li>✓ Descuentos en eventos del club</li>
+            <li>✓ Voz y voto en asambleas</li>
+          </ul>
+        </div>
+        <div class="plan-card">
+          <h3>Plan Familiar</h3>
+          <p class="plan-price">[$ A definir]<span> /mes</span></p>
+          <ul class="plan-list">
+            <li>✓ Hasta 4 integrantes</li>
+            <li>✓ Acceso a todas las disciplinas</li>
+            <li>✓ Descuentos en eventos del club</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="note-box">
+        <strong>Nota para tesorería y secretaría:</strong> hoy el club ya cobra la cuota en persona (efectivo, débito/crédito Banelco y Link). Esta página muestra cómo sería sumar un pago online, pero conectarlo a un cobro real requiere dar de alta una cuenta de Mercado Pago (Checkout Pro) a nombre del club y definir el monto y el circuito de aprobación de nuevos socios.
+      </div>
+
+      <div class="center">
+        <button onclick="goToMembership()" class="btn-primary" style="font-size:15px; padding:15px 30px;">Quiero asociarme →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DEPORTES ============ -->
+  <section id="view-deportes" class="view">
+    <div class="section">
+      <h1 style="font-size:28px; font-weight:800; margin-bottom:28px;">Deportes y actividades</h1>
+      <div id="activities-list" class="activities-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ NOTICIAS ============ -->
+  <section id="view-noticias" class="view">
+    <div class="section">
+      <h1 style="font-size:28px; font-weight:800; margin-bottom:28px;">Noticias</h1>
+      <div id="noticias-list" class="cards-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ EVENTOS ============ -->
+  <section id="view-eventos" class="view">
+    <div class="wrap-sm" style="padding-top:56px; padding-bottom:56px;">
+      <h1 style="font-size:28px; font-weight:800;">Próximos eventos</h1>
+      <p class="page-sub">Fixtures y actividades cargadas por el club.</p>
+      <div id="events-list" class="events-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ INGRESAR ============ -->
+  <section id="view-ingresar" class="view">
+    <div class="wrap-xs" style="padding-top:56px; padding-bottom:56px;">
+      <h1 style="font-size:24px; font-weight:800; text-align:center; margin-bottom:8px;">Mi cuenta de socio</h1>
+      <p style="text-align:center; color:var(--gray); font-size:13px; margin-bottom:32px;">Los datos quedan guardados en una base de datos real (SQLite), local a esta computadora.</p>
+
+      <div class="tabs">
+        <button id="tab-login" onclick="setAuthTab('login')" class="tab-btn">Ya soy socio</button>
+        <button id="tab-register" onclick="setAuthTab('register')" class="tab-btn">Quiero inscribirme</button>
+      </div>
+
+      <form id="form-login">
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" required placeholder="tu@email.com">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" type="password" required placeholder="Contraseña">
+        </div>
+        <button type="submit" class="btn-primary btn-full">Entrar a mi perfil</button>
+        <p id="login-error" class="error-text hidden-el"></p>
+      </form>
+
+      <form id="form-register" class="hidden-el">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="reg-nombre">Nombre</label>
+            <input id="reg-nombre" type="text" required placeholder="Nombre">
+          </div>
+          <div class="form-group">
+            <label for="reg-apellido">Apellido</label>
+            <input id="reg-apellido" type="text" required placeholder="Apellido">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Email</label>
+          <input id="reg-email" type="email" required placeholder="tu@email.com">
+        </div>
+        <div class="form-group">
+          <label for="reg-telefono">Teléfono</label>
+          <input id="reg-telefono" type="tel" required placeholder="Teléfono">
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Contraseña</label>
+          <input id="reg-password" type="password" required placeholder="Elegí una contraseña" minlength="4">
+        </div>
+        <button type="submit" class="btn-primary btn-full">Crear mi cuenta de socio</button>
+        <p id="register-error" class="error-text hidden-el"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ PERFIL ============ -->
+  <section id="view-perfil" class="view">
+    <div class="section" style="max-width:860px;">
+      <div id="perfil-logged-out" class="empty-state hidden-el">
+        <p style="margin-bottom:16px;">Todavía no iniciaste sesión.</p>
+        <a href="#ingresar" class="btn-primary">Ingresar</a>
+      </div>
+
+      <div id="perfil-logged-in" class="hidden-el">
+        <div class="profile-head">
+          <div class="profile-id">
+            <div id="perfil-avatar" class="avatar-lg"></div>
+            <div>
+              <h1 id="perfil-nombre"></h1>
+              <span id="perfil-email" class="email"></span>
+              <div><span id="perfil-role" class="role-pill"></span></div>
+            </div>
+          </div>
+          <button onclick="logout()" class="link-logout">Cerrar sesión</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3 class="label">Estado de cuota</h3>
+            <p id="perfil-cuota-estado" class="value"></p>
+            <button id="perfil-pagar-btn" onclick="location.hash='pagar-cuota'" class="btn-enroll" style="margin-top:14px;">Pagar cuota</button>
+          </div>
+          <div class="stat-card">
+            <h3 class="label">Socio desde</h3>
+            <p id="perfil-desde" class="value"></p>
+            <a href="#deportes" class="link-more" style="margin-top:14px; display:inline-block;">+ Inscribirme a una actividad</a>
+          </div>
+        </div>
+
+        <div class="activities-box">
+          <h3 style="margin-bottom:12px;">Mis actividades</h3>
+          <ul id="perfil-actividades"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGAR CUOTA ============ -->
+  <section id="view-pagar-cuota" class="view">
+    <div class="wrap-xs" style="padding-top:56px; padding-bottom:56px;">
+
+      <div id="pagar-logged-out" class="empty-state hidden-el">
+        <p style="margin-bottom:16px;">Ingresá a tu cuenta para pagar la cuota.</p>
+        <a href="#ingresar" class="btn-primary">Ingresar</a>
+      </div>
+
+      <div id="pagar-form-wrap" class="hidden-el">
+        <h1 style="font-size:24px; font-weight:800; margin-bottom:24px;">Pagar cuota</h1>
+        <div class="note-box">
+          Esto es una <strong>simulación</strong>, pero queda registrada en la base de datos (tabla de pagos), visible para el administrador del club. En producción, este botón abriría Mercado Pago Checkout Pro.
+        </div>
+        <form id="form-pago">
+          <div class="form-group">
+            <label>Plan</label>
+            <div class="radio-grid">
+              <label class="radio-option"><input type="radio" name="plan" value="individual" checked>Individual</label>
+              <label class="radio-option"><input type="radio" name="plan" value="familiar">Familiar</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Medio de pago</label>
+            <div class="radio-grid">
+              <label class="radio-option"><input type="radio" name="metodo" value="mercadopago" checked>Mercado Pago</label>
+              <label class="radio-option"><input type="radio" name="metodo" value="transferencia">Transferencia</label>
+            </div>
+          </div>
+          <p style="font-size:14px; color:var(--gray); margin:20px 0;">Monto: <strong>[a definir por tesorería]</strong></p>
+          <button type="submit" id="pagar-submit-btn" class="btn-primary btn-full" style="padding:15px;">Confirmar pago (simulado)</button>
+        </form>
+      </div>
+
+      <div id="pagar-success" class="success-box hidden-el">
+        <div class="success-icon">✓</div>
+        <h2 style="font-size:20px; font-weight:800; margin-bottom:10px;">¡Pago simulado con éxito!</h2>
+        <p style="color:var(--gray); font-size:14px; margin-bottom:24px;">Tu cuota ahora figura como activa en la base de datos.</p>
+        <a href="#perfil" class="btn-primary">Volver a mi perfil</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN ============ -->
+  <section id="view-admin" class="view">
+    <div class="section">
+      <div id="admin-no-access" class="empty-state hidden-el">
+        <p>No tenés acceso a esta sección.</p>
+      </div>
+
+      <div id="admin-content" class="hidden-el">
+        <h1 style="font-size:28px; font-weight:800; margin-bottom:8px;">Panel de administración</h1>
+        <p style="color:var(--gray); margin-bottom:28px;">Conectado como <strong id="admin-current-role"></strong>.</p>
+
+        <div class="admin-tabs">
+          <button class="admin-tab-btn" data-tab="noticias" onclick="setAdminTab('noticias')">Noticias</button>
+          <button class="admin-tab-btn" data-tab="fixtures" onclick="setAdminTab('fixtures')">Fixtures</button>
+          <button class="admin-tab-btn" data-tab="eventos" onclick="setAdminTab('eventos')">Eventos</button>
+          <button class="admin-tab-btn" data-tab="socios" onclick="setAdminTab('socios')">Socios</button>
+          <button class="admin-tab-btn" data-tab="pagos" onclick="setAdminTab('pagos')">Pagos</button>
+        </div>
+
+        <!-- noticias -->
+        <div id="admin-panel-noticias" class="admin-panel">
+          <div class="admin-card">
+            <h3>Publicar noticia</h3>
+            <form id="form-admin-news">
+              <div class="form-group"><label>Título</label><input id="news-title" type="text" required></div>
+              <div class="form-group"><label>Contenido</label><textarea id="news-body" rows="3" required></textarea></div>
+              <div class="form-group"><label>Imagen (URL opcional, ej: /images/gallery1.jpg)</label><input id="news-image" type="text" placeholder="/images/gallery1.jpg"></div>
+              <button type="submit" class="btn-primary">Publicar</button>
+            </form>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="admin-news-table"><thead><tr><th>Fecha</th><th>Título</th><th>Autor</th><th></th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <!-- fixtures -->
+        <div id="admin-panel-fixtures" class="admin-panel">
+          <div class="admin-card">
+            <h3>Cargar partido</h3>
+            <form id="form-admin-fixture">
+              <div class="form-row-2">
+                <div class="form-group"><label>Deporte</label><input id="fx-deporte" type="text" required placeholder="Fútbol"></div>
+                <div class="form-group"><label>Rival</label><input id="fx-rival" type="text" required></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label>Fecha</label><input id="fx-fecha" type="date" required></div>
+                <div class="form-group"><label>Hora</label><input id="fx-hora" type="time" required></div>
+              </div>
+              <div class="form-group"><label>Lugar</label><input id="fx-lugar" type="text" placeholder="Cancha local"></div>
+              <button type="submit" class="btn-primary">Cargar partido</button>
+            </form>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="admin-fixtures-table"><thead><tr><th>Fecha</th><th>Deporte</th><th>Rival</th><th>Resultado</th><th></th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <!-- eventos -->
+        <div id="admin-panel-eventos" class="admin-panel">
+          <div class="admin-card">
+            <h3>Cargar evento</h3>
+            <form id="form-admin-event">
+              <div class="form-group"><label>Título</label><input id="ev-title" type="text" required></div>
+              <div class="form-row-2">
+                <div class="form-group"><label>Fecha</label><input id="ev-fecha" type="date" required></div>
+                <div class="form-group"><label>Hora</label><input id="ev-hora" type="time"></div>
+              </div>
+              <div class="form-group"><label>Lugar</label><input id="ev-lugar" type="text"></div>
+              <button type="submit" class="btn-primary">Cargar evento</button>
+            </form>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="admin-events-table"><thead><tr><th>Fecha</th><th>Título</th><th>Lugar</th><th></th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <!-- socios -->
+        <div id="admin-panel-socios" class="admin-panel">
+          <div class="admin-card">
+            <h3>Cargar socio existente</h3>
+            <p style="font-size:13px; color:var(--gray); margin-bottom:14px;">Para dar de alta a alguien que ya es socio en papel/planilla, sin que tenga que inscribirse de nuevo. Se genera una contraseña temporal para pasarle.</p>
+            <form id="form-admin-member">
+              <div class="form-row-2">
+                <div class="form-group"><label>Nombre</label><input id="mem-nombre" type="text" required></div>
+                <div class="form-group"><label>Apellido</label><input id="mem-apellido" type="text" required></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label>Email</label><input id="mem-email" type="email" required></div>
+                <div class="form-group"><label>Teléfono</label><input id="mem-telefono" type="tel"></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label>Rol</label>
+                  <select id="mem-role">
+                    <option value="socio">Socio</option>
+                    <option value="prensa">Prensa / Community Manager</option>
+                    <option value="superadmin">Superadmin</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>Estado de cuota</label>
+                  <select id="mem-cuota">
+                    <option value="pendiente">Pendiente</option>
+                    <option value="activo">Activo</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn-primary">Cargar socio</button>
+            </form>
+            <p id="mem-created-msg" class="ok-text hidden-el"></p>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="admin-members-table"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Cuota</th><th>Desde</th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <!-- pagos -->
+        <div id="admin-panel-pagos" class="admin-panel">
+          <div class="table-wrap"><table class="data-table" id="admin-payments-table"><thead><tr><th>Fecha</th><th>Socio</th><th>Plan</th><th>Medio</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="banner">
+  <img src="images/banner.jpeg" alt="Hinchada del club en las tribunas">
+  <div class="banner-overlay"><h2>#VamosDerqui</h2></div>
+</div>
+
+<div class="sponsors">
+  <h2>Nos acompañan</h2>
+  <div class="sponsors-row">
+    <img src="images/sponsor1.jpg" alt="Logo de Municipalidad de Pilar">
+    <img src="images/sponsor2.jpg" alt="Logo de PH Pro Hotel" style="height:44px;">
+    <img src="images/sponsor3.jpg" alt="Logo de auspiciante del club" style="height:40px;">
+  </div>
+</div>
+
+<footer>
+  <div class="footer-grid">
+    <div>
+      <h3>Club Presidente Derqui</h3>
+      <p>Dorrego Manuel 866,<br>Presidente Derqui.</p>
+    </div>
+    <div>
+      <p>info@clubderqui.org.ar<br>0230-4483934 / 011 6737 8431</p>
+    </div>
+  </div>
+  <p class="copyright">© 2026 Club Presidente Derqui — prototipo local</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
