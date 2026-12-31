@@ -15,7 +15,7 @@ async function buildPdf({ user, payment, factura }) {
   const fecha = new Date(payment.created_at || Date.now()).toLocaleDateString('es-AR');
   const monto = payment.monto != null ? payment.monto : '';
 
-  doc.fontSize(18).text('Club Presidente Derqui', { align: 'left' });
+  doc.fontSize(16).text('Club Social y Deportivo Presidente Derqui', { align: 'left' });
   doc.fontSize(10).fillColor('#555').text('Dorrego Manuel 866, Presidente Derqui.');
   doc.moveDown(1.5);
 

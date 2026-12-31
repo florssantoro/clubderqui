@@ -1,4 +1,4 @@
-# Club Presidente Derqui — propuesta de sitio con backend real
+# Club Social y Deportivo Presidente Derqui — propuesta de sitio con backend real
 
 Prototipo del sitio del club, pero ya no es solo HTML suelto: tiene un servidor
 (Node + Express) y una base de datos real (SQLite) que guarda socios,

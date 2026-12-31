@@ -39,12 +39,12 @@ async function emitirFacturaYEnviar(payment) {
   db.prepare('UPDATE payments SET factura_pdf_path = ? WHERE id = ?').run(pdfPath, payment.id);
 
   const asunto = factura
-    ? `Factura de tu cuota — Club Presidente Derqui`
-    : `Recibo de tu pago — Club Presidente Derqui`;
+    ? `Factura de tu cuota — Club Social y Deportivo Presidente Derqui`
+    : `Recibo de tu pago — Club Social y Deportivo Presidente Derqui`;
   const html = `
     <p>Hola ${user.nombre},</p>
     <p>Adjuntamos el ${factura ? 'comprobante fiscal (factura)' : 'recibo'} de tu pago de cuota (plan ${payment.plan}).</p>
-    <p>Gracias por ser parte del Club Presidente Derqui.</p>
+    <p>Gracias por ser parte del Club Social y Deportivo Presidente Derqui.</p>
   `;
   const result = await mailer.sendMail({
     to: user.email,

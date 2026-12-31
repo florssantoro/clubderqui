@@ -150,7 +150,7 @@ router.post('/forgot-password', async (req, res) => {
   const link = `${base}/#reset-password?token=${token}`;
   await mailer.sendMail({
     to: user.email,
-    subject: 'Recuperar tu contraseña — Club Presidente Derqui',
+    subject: 'Recuperar tu contraseña — Club Social y Deportivo Presidente Derqui',
     html: `
       <p>Hola ${user.nombre},</p>
       <p>Pediste cambiar tu contraseña. Entrá a este enlace (vale por 1 hora):</p>

@@ -57,7 +57,7 @@ router.post('/mp/create-preference', requireLogin, async (req, res) => {
 
   try {
     const pref = await mp.createPreference({
-      title: `Cuota de socio (${plan}) — Club Presidente Derqui`,
+      title: `Cuota de socio (${plan}) — Club Social y Deportivo Presidente Derqui`,
       unitPrice,
       externalReference: paymentRowId,
       payerEmail: req.user.email,

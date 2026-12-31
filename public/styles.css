@@ -74,11 +74,14 @@ nav.desktop-nav { display: none; align-items: center; gap: 22px; }
 @media (min-width: 1024px) {
   nav.desktop-nav { display: flex; }
   .burger-wrap { display: none; }
+  /* En la home los accesos directos con ícono ya cubren institucional/socios/deportes/etc.,
+     así que el menú de texto de arriba solo aparece al entrar a una sección interna. */
+  body.is-home nav.desktop-nav { display: none; }
 }
 
 @media (max-width: 480px) {
   .logo-text em { display: none; }
-  .logo-text { font-size: 13px; line-height: 1.2; }
+  .logo-text { font-size: 12px; line-height: 1.2; max-width: 160px; }
   .header-right { gap: 6px; }
   .theme-toggle { width: 30px; height: 30px; }
   .btn-header { padding: 7px 11px; font-size: 11px; }
@@ -91,6 +94,8 @@ nav.desktop-nav { display: none; align-items: center; gap: 22px; }
 .hero-overlay { position: absolute; inset: 0; background: linear-gradient(100deg, rgba(5,2,2,0.92) 0%, rgba(20,8,9,0.55) 55%, rgba(179,35,44,0.25) 100%); }
 .hero-content { position: absolute; left: 16px; right: 16px; bottom: 30px; max-width: 520px; }
 .badge { background: var(--accent); color: #fff; font-family: var(--font-display); font-size: 11px; font-weight: 600; padding: 6px 12px; text-transform: uppercase; letter-spacing: 0.8px; clip-path: polygon(0 0, 100% 0, 100% 60%, calc(100% - 7px) 100%, 0 100%); }
+.hero .hero-logo { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.6)); margin-bottom: 14px; }
+@media (min-width: 640px) { .hero .hero-logo { width: 120px; height: 120px; margin-bottom: 18px; } }
 .hero-content h1 { color: #fff; font-size: 30px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; margin-top: 14px; line-height: 1.1; }
 .hero-content p { color: #e5e5e5; font-size: 14px; margin-top: 10px; display: none; }
 

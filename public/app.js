@@ -680,6 +680,7 @@ function showView(name) {
   document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active-link', a.dataset.hash === name));
   document.getElementById('mobile-nav').classList.add('hidden');
   document.getElementById('burger-btn').setAttribute('aria-expanded', 'false');
+  document.body.classList.toggle('is-home', name === 'home');
   window.scrollTo(0, 0);
 
   if (name === 'home') renderHome();
