@@ -43,6 +43,10 @@ app.use('/api/payments', paymentsRoutes);
 
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-app.listen(PORT, () => {
-  console.log(`Club Derqui corriendo en http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Club Derqui corriendo en http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

@@ -1,0 +1,245 @@
+// Pruebas de humo sobre la API, sin navegador: solo HTTP.
+// Corren contra una base de datos propia y descartable (nunca la de uso real).
+// Uso: npm test
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const TEST_DB = path.join(__dirname, '..', 'data', 'test.db');
+fs.rmSync(TEST_DB, { force: true });
+process.env.CLUBDERQUI_DB_FILE = TEST_DB;
+process.env.SESSION_SECRET = 'test-secret';
+
+const app = require('../src/server');
+const db = require('../src/db');
+
+let server;
+let baseUrl;
+
+test.before(async () => {
+  server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  fs.rmSync(TEST_DB, { force: true });
+});
+
+// Mini cliente con cookie jar propio, porque fetch de Node no guarda cookies solo.
+function makeClient() {
+  let cookie = '';
+  async function request(method, path, body) {
+    const res = await fetch(baseUrl + path, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const setCookie = res.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0];
+    let data = null;
+    try { data = await res.json(); } catch { /* sin cuerpo JSON */ }
+    return { status: res.status, body: data };
+  }
+  return {
+    get: (p) => request('GET', p),
+    post: (p, b) => request('POST', p, b),
+    put: (p, b) => request('PUT', p, b),
+    patch: (p, b) => request('PATCH', p, b),
+    del: (p) => request('DELETE', p),
+  };
+}
+
+function makeSuperadmin(email) {
+  const client = makeClient();
+  return (async () => {
+    const reg = await client.post('/api/auth/register', {
+      nombre: 'Admin', apellido: 'Test', email, password: 'claveSegura1',
+    });
+    assert.equal(reg.status, 201);
+    db.prepare("UPDATE users SET role = 'superadmin' WHERE email = ?").run(email);
+    return client;
+  })();
+}
+
+test('registro + login básico', async () => {
+  const client = makeClient();
+  const reg = await client.post('/api/auth/register', {
+    nombre: 'Lucía', apellido: 'Gómez', email: 'lucia@test.com', password: 'clave1234',
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.body.user.role, 'socio');
+  assert.equal(reg.body.user.cuota_status, 'pendiente');
+
+  const me = await client.get('/api/auth/me');
+  assert.equal(me.status, 200);
+  assert.equal(me.body.user.email, 'lucia@test.com');
+});
+
+test('registro rechaza email inválido y email duplicado', async () => {
+  const client = makeClient();
+  const bad = await client.post('/api/auth/register', {
+    nombre: 'X', apellido: 'Y', email: 'no-es-email', password: 'clave1234',
+  });
+  assert.equal(bad.status, 400);
+
+  await client.post('/api/auth/register', {
+    nombre: 'Dup', apellido: 'Licado', email: 'dup@test.com', password: 'clave1234',
+  });
+  const dup = await client.post('/api/auth/register', {
+    nombre: 'Otro', apellido: 'Mas', email: 'dup@test.com', password: 'clave1234',
+  });
+  assert.equal(dup.status, 409);
+});
+
+test('login con contraseña incorrecta falla, y se frena tras muchos intentos', async () => {
+  const client = makeClient();
+  await client.post('/api/auth/register', {
+    nombre: 'Rate', apellido: 'Limit', email: 'ratelimit@test.com', password: 'claveBuena1',
+  });
+  await client.post('/api/auth/logout');
+
+  for (let i = 0; i < 8; i++) {
+    const r = await client.post('/api/auth/login', { email: 'ratelimit@test.com', password: 'mala' + i });
+    assert.equal(r.status, 401);
+  }
+  const blocked = await client.post('/api/auth/login', { email: 'ratelimit@test.com', password: 'claveBuena1' });
+  assert.equal(blocked.status, 429);
+});
+
+test('rutas de administración rechazan a quien no está logueado o no tiene el rol', async () => {
+  const anon = makeClient();
+  assert.equal((await anon.get('/api/members')).status, 401);
+  assert.equal((await anon.post('/api/news', { title: 'x', body: 'y' })).status, 401);
+
+  const socio = makeClient();
+  await socio.post('/api/auth/register', {
+    nombre: 'Socio', apellido: 'Normal', email: 'socionormal@test.com', password: 'clave1234',
+  });
+  assert.equal((await socio.get('/api/members')).status, 403);
+  assert.equal((await socio.post('/api/fixtures', { deporte: 'x', rival: 'y', fecha: '2026-01-01', hora: '10:00' })).status, 403);
+});
+
+test('superadmin puede cargar socios, el último superadmin no se puede borrar ni degradar', async () => {
+  const admin = await makeSuperadmin('super1@test.com');
+
+  const created = await admin.post('/api/members', {
+    nombre: 'Nuevo', apellido: 'Socio', email: 'nuevosocio@test.com',
+  });
+  assert.equal(created.status, 201);
+  assert.ok(created.body.temp_password);
+
+  const me = await admin.get('/api/auth/me');
+  const selfId = me.body.user.id;
+
+  const selfDelete = await admin.del(`/api/members/${selfId}`);
+  assert.equal(selfDelete.status, 400);
+
+  const demote = await admin.patch(`/api/members/${selfId}`, { role: 'socio' });
+  assert.equal(demote.status, 400);
+});
+
+test('importación por CSV: crea válidos y reporta los que se saltean', async () => {
+  const admin = await makeSuperadmin('super2@test.com');
+  const result = await admin.post('/api/members/bulk-import', {
+    members: [
+      { nombre: 'Ana', apellido: 'Lopez', email: 'ana.import@test.com', telefono: '123' },
+      { nombre: 'Malo', apellido: '', email: 'sinapellido@test.com', telefono: '' },
+      { nombre: 'Repe', apellido: 'Tido', email: 'ana.import@test.com', telefono: '' },
+    ],
+  });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.created.length, 1);
+  assert.equal(result.body.skipped.length, 2);
+});
+
+test('cambiar la propia contraseña funciona y la vieja deja de servir', async () => {
+  const client = makeClient();
+  await client.post('/api/auth/register', {
+    nombre: 'Cambia', apellido: 'Clave', email: 'cambiaclave@test.com', password: 'viejaClave1',
+  });
+  const wrong = await client.post('/api/auth/change-password', { current_password: 'mala', new_password: 'nuevaClave1' });
+  assert.equal(wrong.status, 401);
+
+  const ok = await client.post('/api/auth/change-password', { current_password: 'viejaClave1', new_password: 'nuevaClave1' });
+  assert.equal(ok.status, 200);
+
+  await client.post('/api/auth/logout');
+  const oldLogin = await client.post('/api/auth/login', { email: 'cambiaclave@test.com', password: 'viejaClave1' });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await client.post('/api/auth/login', { email: 'cambiaclave@test.com', password: 'nuevaClave1' });
+  assert.equal(newLogin.status, 200);
+});
+
+test('prensa puede publicar/editar/borrar noticias pero no fixtures', async () => {
+  const admin = await makeSuperadmin('super3@test.com');
+  const press = await admin.post('/api/members', {
+    nombre: 'Prensa', apellido: 'CM', email: 'prensatest@test.com', role: 'prensa',
+  });
+  const tempPassword = press.body.temp_password;
+
+  const pressClient = makeClient();
+  const login = await pressClient.post('/api/auth/login', { email: 'prensatest@test.com', password: tempPassword });
+  assert.equal(login.status, 200);
+
+  const created = await pressClient.post('/api/news', { title: 'Primera', body: 'Contenido' });
+  assert.equal(created.status, 201);
+  const newsId = created.body.news.id;
+
+  const edited = await pressClient.put(`/api/news/${newsId}`, { title: 'Editada', body: 'Contenido nuevo' });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.body.news.title, 'Editada');
+
+  assert.equal((await pressClient.post('/api/fixtures', { deporte: 'x', rival: 'y', fecha: '2026-01-01', hora: '10:00' })).status, 403);
+
+  const deleted = await pressClient.del(`/api/news/${newsId}`);
+  assert.equal(deleted.status, 200);
+});
+
+test('inscripción y baja a una actividad', async () => {
+  const admin = await makeSuperadmin('super4@test.com');
+  const act = await admin.post('/api/activities', { nombre: 'Natación de prueba', descripcion: 'x' });
+  assert.equal(act.status, 201);
+  const actId = act.body.activity.id;
+
+  const socio = makeClient();
+  await socio.post('/api/auth/register', {
+    nombre: 'Inscripto', apellido: 'Test', email: 'inscripto@test.com', password: 'clave1234',
+  });
+  assert.equal((await socio.post(`/api/activities/${actId}/enroll`)).status, 200);
+
+  let list = await socio.get('/api/activities');
+  assert.equal(list.body.activities.find(a => a.id === actId).enrolled, true);
+
+  assert.equal((await socio.del(`/api/activities/${actId}/enroll`)).status, 200);
+  list = await socio.get('/api/activities');
+  assert.equal(list.body.activities.find(a => a.id === actId).enrolled, false);
+});
+
+test('pago simulado activa la cuota', async () => {
+  const socio = makeClient();
+  await socio.post('/api/auth/register', {
+    nombre: 'Paga', apellido: 'Cuota', email: 'pagacuota@test.com', password: 'clave1234',
+  });
+  const before = await socio.get('/api/auth/me');
+  assert.equal(before.body.user.cuota_status, 'pendiente');
+
+  const pay = await socio.post('/api/payments/simulate', { plan: 'individual', metodo: 'mercadopago' });
+  assert.equal(pay.status, 200);
+
+  const after = await socio.get('/api/auth/me');
+  assert.equal(after.body.user.cuota_status, 'activo');
+});
+
+test('cabeceras de seguridad básicas están presentes', async () => {
+  const res = await fetch(baseUrl + '/');
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('x-powered-by'), null);
+});

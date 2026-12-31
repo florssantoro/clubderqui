@@ -25,6 +25,18 @@ contenido de ejemplo. Solo hace falta correrlo una vez (si ya tiene datos, no
 hace nada). Si en algún momento querés empezar de cero, borrá el archivo
 `data/club.db` y volvé a correr `npm run seed`.
 
+## Verificar que todo funciona (`npm test`)
+
+El proyecto tiene una batería de pruebas automáticas que arranca el servidor
+contra una base de datos descartable (nunca toca `data/club.db`) y prueba de
+punta a punta el registro, el login, los permisos por rol, el import de
+socios por CSV, el pago simulado, etc. Sirve para confirmar que un cambio no
+rompió nada, sin tener que probar todo a mano:
+
+```bash
+npm test
+```
+
 ## Usuarios de prueba
 
 | Rol | Email | Contraseña | Para qué sirve |
