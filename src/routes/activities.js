@@ -13,7 +13,11 @@ function slugify(text) {
 }
 
 router.get('/', (req, res) => {
-  const rows = db.prepare('SELECT * FROM activities ORDER BY nombre ASC').all();
+  const rows = db.prepare(`
+    SELECT activities.*, COUNT(enrollments.user_id) AS inscriptos_count
+    FROM activities LEFT JOIN enrollments ON enrollments.activity_id = activities.id
+    GROUP BY activities.id ORDER BY activities.nombre ASC
+  `).all();
   if (req.user) {
     const enrolled = new Set(
       db.prepare('SELECT activity_id FROM enrollments WHERE user_id = ?').all(req.user.id).map(r => r.activity_id)
@@ -23,6 +27,17 @@ router.get('/', (req, res) => {
     rows.forEach(r => { r.enrolled = false; });
   }
   res.json({ activities: rows });
+});
+
+router.get('/:id/members', requireRole('superadmin'), (req, res) => {
+  const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
+  if (!activity) return res.status(404).json({ error: 'Actividad no encontrada.' });
+  const rows = db.prepare(`
+    SELECT users.id, users.nombre, users.apellido, users.email
+    FROM enrollments JOIN users ON users.id = enrollments.user_id
+    WHERE enrollments.activity_id = ? ORDER BY users.apellido ASC
+  `).all(activity.id);
+  res.json({ activity, members: rows });
 });
 
 router.post('/:id/enroll', requireLogin, (req, res) => {

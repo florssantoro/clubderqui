@@ -181,6 +181,7 @@ async function renderActivities() {
       <div class="activity-card">
         <h3>${escapeHtml(a.nombre)}</h3>
         <p>${escapeHtml(a.descripcion || '')}</p>
+        <span class="muted" style="display:block; margin-bottom:10px; font-size:13px;">${a.inscriptos_count} inscripto${a.inscriptos_count === 1 ? '' : 's'}</span>
         ${a.enrolled
           ? `<button onclick="unenroll(${a.id})" class="btn-secondary">Dar de baja</button>`
           : `<button onclick="enroll(${a.id})" class="btn-enroll">Inscribirme</button>`}
@@ -334,6 +335,7 @@ async function loadAdminTab(tab) {
       <tr>
         <td>${escapeHtml(a.nombre)}</td>
         <td>${escapeHtml(a.descripcion || '')}</td>
+        <td><button class="btn-secondary js-view-roster" data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}">${a.inscriptos_count} ver</button></td>
         <td>
           <button class="btn-secondary js-edit-activity" data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}" data-descripcion="${escapeHtml(a.descripcion || '')}">Editar</button>
           <button class="btn-danger" onclick="deleteActivity(${a.id})">Borrar</button>
@@ -342,6 +344,10 @@ async function loadAdminTab(tab) {
     tbody.querySelectorAll('.js-edit-activity').forEach(btn => {
       btn.addEventListener('click', () => startActivityEdit(btn.dataset.id, btn.dataset.nombre, btn.dataset.descripcion));
     });
+    tbody.querySelectorAll('.js-view-roster').forEach(btn => {
+      btn.addEventListener('click', () => showActivityRoster(btn.dataset.id, btn.dataset.nombre));
+    });
+    document.getElementById('activity-roster').classList.add('hidden-el');
   }
   if (tab === 'socios') {
     const { members } = await api('/members');
@@ -417,6 +423,23 @@ function startActivityEdit(id, nombre, descripcion) {
   document.getElementById('activity-form-title').textContent = 'Editar actividad';
   document.getElementById('act-submit-btn').textContent = 'Guardar cambios';
   document.getElementById('act-cancel-btn').classList.remove('hidden-el');
+}
+
+async function showActivityRoster(id, nombre) {
+  const box = document.getElementById('activity-roster');
+  const title = document.getElementById('activity-roster-title');
+  const list = document.getElementById('activity-roster-list');
+  box.classList.remove('hidden-el');
+  title.textContent = `Inscriptos en ${nombre}`;
+  list.innerHTML = '<li class="muted">Cargando...</li>';
+  try {
+    const { members } = await api(`/activities/${id}/members`);
+    list.innerHTML = members.length
+      ? members.map(m => `<li>${escapeHtml(m.nombre + ' ' + m.apellido)} — ${escapeHtml(m.email)}</li>`).join('')
+      : '<li class="muted">Todavía no hay nadie inscripto.</li>';
+  } catch (e) {
+    list.innerHTML = `<li class="muted">${escapeHtml(e.message)}</li>`;
+  }
 }
 
 function cancelActivityEdit() {
