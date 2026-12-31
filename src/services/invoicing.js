@@ -1,7 +1,13 @@
+const fs = require('fs');
+const path = require('path');
 const db = require('../db');
 const afip = require('./afip');
 const mailer = require('./mailer');
 const { buildPdf } = require('./receipt');
+
+function getComprobantesDir() {
+  return process.env.CLUBDERQUI_COMPROBANTES_DIR || path.join(__dirname, '..', '..', 'data', 'comprobantes');
+}
 
 // Se dispara cuando un pago queda aprobado (Mercado Pago real o el modo
 // simulado). Intenta emitir una factura AFIP real si está configurada; si no,
@@ -25,6 +31,13 @@ async function emitirFacturaYEnviar(payment) {
   }
 
   const pdfBuffer = await buildPdf({ user, payment, factura });
+
+  const comprobantesDir = getComprobantesDir();
+  if (!fs.existsSync(comprobantesDir)) fs.mkdirSync(comprobantesDir, { recursive: true });
+  const pdfPath = path.join(comprobantesDir, `pago-${payment.id}.pdf`);
+  fs.writeFileSync(pdfPath, pdfBuffer);
+  db.prepare('UPDATE payments SET factura_pdf_path = ? WHERE id = ?').run(pdfPath, payment.id);
+
   const asunto = factura
     ? `Factura de tu cuota — Club Presidente Derqui`
     : `Recibo de tu pago — Club Presidente Derqui`;

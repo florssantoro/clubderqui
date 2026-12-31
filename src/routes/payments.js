@@ -1,3 +1,4 @@
+const fs = require('fs');
 const express = require('express');
 const db = require('../db');
 const { requireLogin, requireRole } = require('../middleware/auth');
@@ -125,6 +126,31 @@ router.get('/', requireRole('superadmin'), (req, res) => {
     ORDER BY payments.created_at DESC
   `).all();
   res.json({ payments: rows });
+});
+
+router.get('/mine', requireLogin, (req, res) => {
+  const rows = db.prepare(`
+    SELECT * FROM payments WHERE user_id = ? ORDER BY created_at DESC
+  `).all(req.user.id);
+  res.json({ payments: rows });
+});
+
+// El PDF solo lo puede bajar el socio dueño del pago o un superadmin —
+// nunca otro socio ni prensa, que no tiene por qué ver datos de pagos.
+router.get('/:id/comprobante', requireLogin, (req, res) => {
+  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id);
+  if (!payment || !payment.factura_pdf_path) {
+    return res.status(404).json({ error: 'No hay comprobante disponible para este pago.' });
+  }
+  if (payment.user_id !== req.user.id && req.user.role !== 'superadmin') {
+    return res.status(403).json({ error: 'No tenés permiso para ver este comprobante.' });
+  }
+  if (!fs.existsSync(payment.factura_pdf_path)) {
+    return res.status(404).json({ error: 'El archivo del comprobante ya no está disponible.' });
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="comprobante-pago-${payment.id}.pdf"`);
+  res.sendFile(payment.factura_pdf_path);
 });
 
 module.exports = router;

@@ -9,10 +9,13 @@ const fs = require('node:fs');
 
 const TEST_DB = path.join(__dirname, '..', 'data', 'test.db');
 const TEST_OUTBOX = path.join(__dirname, '..', 'data', 'test-outbox');
+const TEST_COMPROBANTES = path.join(__dirname, '..', 'data', 'test-comprobantes');
 fs.rmSync(TEST_DB, { force: true });
 fs.rmSync(TEST_OUTBOX, { force: true, recursive: true });
+fs.rmSync(TEST_COMPROBANTES, { force: true, recursive: true });
 process.env.CLUBDERQUI_DB_FILE = TEST_DB;
 process.env.CLUBDERQUI_OUTBOX_DIR = TEST_OUTBOX;
+process.env.CLUBDERQUI_COMPROBANTES_DIR = TEST_COMPROBANTES;
 process.env.SESSION_SECRET = 'test-secret';
 
 const app = require('../src/server');
@@ -31,6 +34,7 @@ test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
   fs.rmSync(TEST_DB, { force: true });
   fs.rmSync(TEST_OUTBOX, { force: true, recursive: true });
+  fs.rmSync(TEST_COMPROBANTES, { force: true, recursive: true });
 });
 
 // Mini cliente con cookie jar propio, porque fetch de Node no guarda cookies solo.
@@ -346,6 +350,32 @@ test('al aprobarse un pago se genera un recibo PDF y se "envía" por email (sin 
   assert.match(html, /Recibo de tu pago/);
   const pdfBytes = fs.readFileSync(path.join(TEST_OUTBOX, pdfFiles[0]));
   assert.equal(pdfBytes.subarray(0, 4).toString(), '%PDF', 'el adjunto debería ser un PDF real');
+
+  const mine = await socio.get('/api/payments/mine');
+  assert.equal(mine.status, 200);
+  assert.equal(mine.body.payments.length, 1);
+  assert.ok(mine.body.payments[0].factura_pdf_path, 'el comprobante debería quedar guardado en disco, no solo mandado');
+
+  const paymentId = row.id;
+  const comprobantesDir = path.join(__dirname, '..', 'data', 'test-comprobantes');
+  assert.ok(fs.existsSync(path.join(comprobantesDir, `pago-${paymentId}.pdf`)), 'el PDF debería existir en la carpeta de comprobantes');
+
+  const ownDownload = await socio.get(`/api/payments/${paymentId}/comprobante`);
+  assert.equal(ownDownload.status, 200, 'el dueño del pago debería poder descargar su comprobante');
+
+  const adminDownload = await admin.get(`/api/payments/${paymentId}/comprobante`);
+  assert.equal(adminDownload.status, 200, 'un superadmin también debería poder verlo');
+
+  const otroSocio = makeClient();
+  await otroSocio.post('/api/auth/register', {
+    nombre: 'Otro', apellido: 'Socio', email: 'otro-socio@test.com', password: 'clave1234',
+  });
+  const ajenoDownload = await otroSocio.get(`/api/payments/${paymentId}/comprobante`);
+  assert.equal(ajenoDownload.status, 403, 'otro socio no debería poder ver el comprobante ajeno');
+
+  const anonimo = makeClient();
+  const sinLogin = await anonimo.get(`/api/payments/${paymentId}/comprobante`);
+  assert.equal(sinLogin.status, 401, 'sin sesión no se debería poder descargar ningún comprobante');
 });
 
 test('pago simulado rechaza plan o medio inválido', async () => {

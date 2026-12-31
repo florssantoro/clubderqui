@@ -287,6 +287,20 @@ async function renderPerfil() {
       ? mine.map(a => `<li><span class="check">✓</span> ${escapeHtml(a.nombre)} <button onclick="unenroll(${a.id}).then(renderPerfil)" class="link-more" style="background:none;border:none;cursor:pointer;color:#dc2626;">Dar de baja</button></li>`).join('')
       : '<li style="color:#9ca3af;">Todavía no te inscribiste a ninguna actividad. <a href="#deportes" class="link-more">Ver actividades →</a></li>';
   } catch (e) { /* ignore */ }
+
+  try {
+    const { payments } = await api('/payments/mine');
+    const list = document.getElementById('perfil-comprobantes');
+    list.innerHTML = payments.length
+      ? payments.map(p => `
+        <li>
+          ${formatDate(p.created_at)} — Plan ${escapeHtml(p.plan)}${p.monto != null ? ' — $' + Number(p.monto).toLocaleString('es-AR') : ''}
+          ${p.factura_pdf_path
+            ? `<a href="/api/payments/${p.id}/comprobante" target="_blank" class="link-more">${p.factura_cae ? 'Ver factura →' : 'Ver recibo →'}</a>`
+            : '<span class="muted">Comprobante en camino…</span>'}
+        </li>`).join('')
+      : '<li style="color:#9ca3af;">Todavía no registrás pagos de cuota.</li>';
+  } catch (e) { /* ignore */ }
 }
 
 /* ---------- Pagar cuota ---------- */
@@ -480,7 +494,9 @@ async function loadAdminTab(tab) {
         <td>${escapeHtml(p.metodo)}</td>
         <td>${escapeHtml(p.status)}</td>
         <td>${p.monto != null ? '$' + Number(p.monto).toLocaleString('es-AR') : '—'}</td>
-        <td>${p.factura_cae ? `Factura ${escapeHtml(p.factura_numero || '')} (CAE ${escapeHtml(p.factura_cae)})` : 'Recibo (sin AFIP)'}</td>
+        <td>${p.factura_cae ? `Factura ${escapeHtml(p.factura_numero || '')} (CAE ${escapeHtml(p.factura_cae)})` : 'Recibo (sin AFIP)'}
+          ${p.factura_pdf_path ? `<br><a href="/api/payments/${p.id}/comprobante" target="_blank" class="link-more" style="font-size:12px;">Ver PDF →</a>` : ''}
+        </td>
         <td>${p.invoice_email_sent ? 'Enviado' : 'No enviado aún'}</td>
       </tr>`).join('') || '<tr><td colspan="8" class="muted">Todavía no hay pagos registrados.</td></tr>';
 
