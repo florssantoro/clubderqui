@@ -393,3 +393,43 @@ test('cabeceras de seguridad básicas están presentes', async () => {
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(res.headers.get('x-powered-by'), null);
 });
+
+test('recuperar contraseña: pide el enlace por email y lo usa para elegir una nueva', async () => {
+  const socio = makeClient();
+  await socio.post('/api/auth/register', {
+    nombre: 'Olvido', apellido: 'Diza', email: 'olvido@test.com', password: 'clave-vieja',
+  });
+
+  const forgot = await socio.post('/api/auth/forgot-password', { email: 'olvido@test.com' });
+  assert.equal(forgot.status, 200);
+  assert.equal(forgot.body.ok, true);
+
+  const htmlFiles = fs.readdirSync(TEST_OUTBOX).filter(f => f.includes('olvido@test.com') && f.endsWith('.html'));
+  assert.equal(htmlFiles.length, 1, 'debería quedar guardado el email con el enlace de recuperación');
+  const html = fs.readFileSync(path.join(TEST_OUTBOX, htmlFiles[0]), 'utf8');
+  const match = html.match(/token=([a-f0-9]+)/);
+  assert.ok(match, 'el email debería incluir el enlace con el token');
+  const token = match[1];
+
+  const badToken = await socio.post('/api/auth/reset-password', { token: 'no-es-el-token-correcto', password: 'clave-nueva' });
+  assert.equal(badToken.status, 400, 'un token inventado no debería funcionar');
+
+  const reset = await socio.post('/api/auth/reset-password', { token, password: 'clave-nueva' });
+  assert.equal(reset.status, 200);
+
+  const oldLogin = await makeClient().post('/api/auth/login', { email: 'olvido@test.com', password: 'clave-vieja' });
+  assert.equal(oldLogin.status, 401, 'la contraseña vieja ya no debería servir');
+
+  const newLogin = await makeClient().post('/api/auth/login', { email: 'olvido@test.com', password: 'clave-nueva' });
+  assert.equal(newLogin.status, 200, 'la contraseña nueva sí debería funcionar');
+
+  const reused = await makeClient().post('/api/auth/reset-password', { token, password: 'otra-mas' });
+  assert.equal(reused.status, 400, 'el mismo token no debería poder usarse dos veces');
+});
+
+test('recuperar contraseña: no revela si el email existe o no', async () => {
+  const anonimo = makeClient();
+  const res = await anonimo.post('/api/auth/forgot-password', { email: 'no-existe-este-email@test.com' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true, 'la respuesta debería ser igual exista o no la cuenta');
+});

@@ -656,7 +656,8 @@ function setColegioTab(tab) {
 }
 
 /* ---------- Router ---------- */
-const VALID_VIEWS = ['home','institucional','socios','deportes','fixtures','noticias','eventos','multimedia','colegio','ingresar','perfil','pagar-cuota','admin'];
+const VALID_VIEWS = ['home','institucional','socios','deportes','fixtures','noticias','eventos','multimedia','colegio','ingresar','perfil','pagar-cuota','admin','reset-password'];
+let resetPasswordToken = '';
 
 function showView(name) {
   if (!VALID_VIEWS.includes(name)) name = 'home';
@@ -677,10 +678,14 @@ function showView(name) {
   if (name === 'pagar-cuota') renderPagarCuota();
   if (name === 'admin') renderAdmin();
   if (name === 'colegio') setColegioTab('inicio');
+  if (name === 'reset-password') renderResetPassword();
+  if (name === 'ingresar') setAuthTab('login');
 }
 
 function route() {
-  const hash = (location.hash || '#home').slice(1);
+  const raw = (location.hash || '#home').slice(1);
+  const [hash, query] = raw.split('?');
+  resetPasswordToken = query ? new URLSearchParams(query).get('token') || '' : '';
   showView(hash);
 }
 
@@ -698,10 +703,13 @@ async function logout() {
 
 function setAuthTab(tab) {
   const isLogin = tab === 'login';
+  const isForgot = tab === 'forgot';
   document.getElementById('form-login').classList.toggle('hidden-el', !isLogin);
-  document.getElementById('form-register').classList.toggle('hidden-el', isLogin);
+  document.getElementById('form-register').classList.toggle('hidden-el', isLogin || isForgot);
+  document.getElementById('form-forgot-password').classList.toggle('hidden-el', !isForgot);
   document.getElementById('tab-login').classList.toggle('active', isLogin);
-  document.getElementById('tab-register').classList.toggle('active', !isLogin);
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  document.getElementById('auth-tabs').classList.toggle('hidden-el', isForgot);
 }
 
 /* ---------- Helpers ---------- */
@@ -750,6 +758,63 @@ document.getElementById('form-register').addEventListener('submit', async functi
     renderAccountArea();
     this.reset();
     location.hash = 'perfil';
+  } catch (e2) {
+    err.textContent = e2.message;
+    err.classList.remove('hidden-el');
+  }
+});
+
+document.getElementById('form-forgot-password').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const err = document.getElementById('forgot-error');
+  const msg = document.getElementById('forgot-success');
+  err.classList.add('hidden-el');
+  msg.classList.add('hidden-el');
+  try {
+    const data = await api('/auth/forgot-password', { method: 'POST', body: {
+      email: document.getElementById('forgot-email').value.trim(),
+    }});
+    msg.textContent = data.message;
+    msg.classList.remove('hidden-el');
+    this.reset();
+  } catch (e2) {
+    err.textContent = e2.message;
+    err.classList.remove('hidden-el');
+  }
+});
+
+async function renderResetPassword() {
+  const form = document.getElementById('form-reset-password');
+  const noToken = document.getElementById('reset-no-token');
+  const err = document.getElementById('reset-error');
+  const success = document.getElementById('reset-success');
+  err.classList.add('hidden-el');
+  success.classList.add('hidden-el');
+  if (!resetPasswordToken) {
+    form.classList.add('hidden-el');
+    noToken.classList.remove('hidden-el');
+  } else {
+    form.classList.remove('hidden-el');
+    noToken.classList.add('hidden-el');
+  }
+}
+
+document.getElementById('form-reset-password').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const err = document.getElementById('reset-error');
+  const success = document.getElementById('reset-success');
+  err.classList.add('hidden-el');
+  const newPass = document.getElementById('reset-new-password').value;
+  const confirmPass = document.getElementById('reset-confirm-password').value;
+  if (newPass !== confirmPass) {
+    err.textContent = 'Las contraseñas no coinciden.';
+    err.classList.remove('hidden-el');
+    return;
+  }
+  try {
+    await api('/auth/reset-password', { method: 'POST', body: { token: resetPasswordToken, password: newPass } });
+    this.classList.add('hidden-el');
+    success.classList.remove('hidden-el');
   } catch (e2) {
     err.textContent = e2.message;
     err.classList.remove('hidden-el');

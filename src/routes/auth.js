@@ -1,8 +1,10 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const db = require('../db');
 const { requireLogin } = require('../middleware/auth');
 const { isValidEmail } = require('../utils/validate');
+const mailer = require('../services/mailer');
 
 const router = express.Router();
 
@@ -33,6 +35,27 @@ function registerFailedAttempt(key) {
 }
 function clearAttempts(key) {
   loginAttempts.delete(key);
+}
+
+// Mismo freno simple, pero para no mandar el mail de "olvidé mi contraseña"
+// sin límite: alguien podría usarlo para bombardear de mails a un socio.
+const MAX_FORGOT_ATTEMPTS = 3;
+const FORGOT_WINDOW_MS = 60 * 60 * 1000;
+const forgotAttempts = new Map();
+
+function tooManyForgotAttempts(key) {
+  const entry = forgotAttempts.get(key);
+  if (!entry) return false;
+  if (Date.now() - entry.first > FORGOT_WINDOW_MS) { forgotAttempts.delete(key); return false; }
+  return entry.count >= MAX_FORGOT_ATTEMPTS;
+}
+function registerForgotAttempt(key) {
+  const entry = forgotAttempts.get(key);
+  if (!entry || Date.now() - entry.first > FORGOT_WINDOW_MS) {
+    forgotAttempts.set(key, { count: 1, first: Date.now() });
+  } else {
+    entry.count += 1;
+  }
 }
 
 router.post('/register', (req, res) => {
@@ -99,6 +122,59 @@ router.post('/change-password', requireLogin, (req, res) => {
   }
   const newHash = bcrypt.hashSync(new_password, 10);
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, req.user.id);
+  res.json({ ok: true });
+});
+
+// Siempre responde lo mismo, exista o no esa cuenta: así nadie puede usar este
+// endpoint para averiguar qué emails están registrados como socios.
+router.post('/forgot-password', async (req, res) => {
+  const { email } = req.body || {};
+  if (!email || !isValidEmail(email)) {
+    return res.status(400).json({ error: 'Ingresá un email válido.' });
+  }
+  const key = email.trim().toLowerCase();
+  const generic = { ok: true, message: 'Si ese email está registrado, te mandamos un enlace para elegir una contraseña nueva.' };
+
+  if (tooManyForgotAttempts(key)) return res.json(generic);
+  registerForgotAttempt(key);
+
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(key);
+  if (!user) return res.json(generic);
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expires = Date.now() + 60 * 60 * 1000; // 1 hora
+  db.prepare('UPDATE users SET reset_token_hash = ?, reset_token_expires = ? WHERE id = ?').run(tokenHash, expires, user.id);
+
+  const base = process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
+  const link = `${base}/#reset-password?token=${token}`;
+  await mailer.sendMail({
+    to: user.email,
+    subject: 'Recuperar tu contraseña — Club Presidente Derqui',
+    html: `
+      <p>Hola ${user.nombre},</p>
+      <p>Pediste cambiar tu contraseña. Entrá a este enlace (vale por 1 hora):</p>
+      <p><a href="${link}">${link}</a></p>
+      <p>Si no fuiste vos, ignorá este email: tu contraseña sigue siendo la misma.</p>
+    `,
+  }).catch(() => { /* no debe romper la respuesta genérica */ });
+
+  res.json(generic);
+});
+
+router.post('/reset-password', (req, res) => {
+  const { token, password } = req.body || {};
+  if (!token || !password) return res.status(400).json({ error: 'Faltan datos.' });
+  if (password.length < 4) return res.status(400).json({ error: 'La contraseña es muy corta.' });
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const user = db.prepare('SELECT * FROM users WHERE reset_token_hash = ?').get(tokenHash);
+  if (!user || !user.reset_token_expires || user.reset_token_expires < Date.now()) {
+    return res.status(400).json({ error: 'El enlace no es válido o ya expiró. Pedí uno nuevo.' });
+  }
+
+  const newHash = bcrypt.hashSync(password, 10);
+  db.prepare('UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_token_expires = NULL WHERE id = ?').run(newHash, user.id);
   res.json({ ok: true });
 });
 

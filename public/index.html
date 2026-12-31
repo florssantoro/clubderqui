@@ -316,7 +316,7 @@
       <h1 style="font-size:24px; font-weight:800; text-align:center; margin-bottom:8px;">Mi cuenta de socio</h1>
       <p style="text-align:center; color:var(--gray); font-size:13px; margin-bottom:32px;">Los datos quedan guardados en una base de datos real (SQLite), local a esta computadora.</p>
 
-      <div class="tabs">
+      <div id="auth-tabs" class="tabs">
         <button id="tab-login" onclick="setAuthTab('login')" class="tab-btn">Ya soy socio</button>
         <button id="tab-register" onclick="setAuthTab('register')" class="tab-btn">Quiero inscribirme</button>
       </div>
@@ -332,6 +332,23 @@
         </div>
         <button type="submit" class="btn-primary btn-full">Entrar a mi perfil</button>
         <p id="login-error" class="error-text hidden-el"></p>
+        <p style="text-align:center; margin-top:14px;">
+          <a href="javascript:void(0)" onclick="setAuthTab('forgot')" class="link-more">¿Olvidaste tu contraseña?</a>
+        </p>
+      </form>
+
+      <form id="form-forgot-password" class="hidden-el">
+        <p style="color:var(--gray); font-size:13px; margin-bottom:16px;">Ingresá el email con el que te registraste y te mandamos un enlace para elegir una contraseña nueva.</p>
+        <div class="form-group">
+          <label for="forgot-email">Email</label>
+          <input id="forgot-email" type="email" required placeholder="tu@email.com">
+        </div>
+        <button type="submit" class="btn-primary btn-full">Mandar enlace de recuperación</button>
+        <p id="forgot-error" class="error-text hidden-el"></p>
+        <p id="forgot-success" class="hidden-el" style="color:var(--gray); font-size:13px; margin-top:12px;"></p>
+        <p style="text-align:center; margin-top:14px;">
+          <a href="javascript:void(0)" onclick="setAuthTab('login')" class="link-more">← Volver a ingresar</a>
+        </p>
       </form>
 
       <form id="form-register" class="hidden-el">
@@ -360,6 +377,33 @@
         <button type="submit" class="btn-primary btn-full">Crear mi cuenta de socio</button>
         <p id="register-error" class="error-text hidden-el"></p>
       </form>
+    </div>
+  </section>
+
+  <!-- ============ RESET PASSWORD ============ -->
+  <section id="view-reset-password" class="view">
+    <div class="wrap-xs" style="padding-top:56px; padding-bottom:56px;">
+      <h1 style="font-size:24px; font-weight:800; text-align:center; margin-bottom:32px;">Elegir nueva contraseña</h1>
+
+      <div id="reset-no-token" class="empty-state hidden-el">
+        <p>Este enlace no es válido. Pedí uno nuevo desde <a href="#ingresar" class="link-more">la pantalla de ingreso</a>.</p>
+      </div>
+
+      <form id="form-reset-password">
+        <div class="form-group">
+          <label for="reset-new-password">Contraseña nueva</label>
+          <input id="reset-new-password" type="password" required minlength="4" placeholder="Elegí una contraseña">
+        </div>
+        <div class="form-group">
+          <label for="reset-confirm-password">Repetila</label>
+          <input id="reset-confirm-password" type="password" required minlength="4" placeholder="Repetí la contraseña">
+        </div>
+        <button type="submit" class="btn-primary btn-full">Guardar contraseña nueva</button>
+        <p id="reset-error" class="error-text hidden-el"></p>
+      </form>
+      <div id="reset-success" class="empty-state hidden-el">
+        <p>Listo, tu contraseña se actualizó. Ya podés <a href="#ingresar" class="link-more">ingresar</a> con la nueva.</p>
+      </div>
     </div>
   </section>
 
