@@ -138,6 +138,11 @@ Sin estas variables, el sistema no inventa una factura: genera en su lugar un
 **recibo de pago sin validez fiscal**, aclarado como tal en el propio PDF, para
 que el socio igual se quede con un comprobante de lo que pagó.
 
+Cada comprobante (factura o recibo) se guarda además en `data/comprobantes/`,
+no solo se manda por email: el socio puede volver a verlo cuando quiera desde
+su perfil ("Mis comprobantes de pago"), y el superadmin desde el panel de
+Pagos. El PDF solo lo puede abrir el dueño del pago o un superadmin.
+
 ### Email (envío del comprobante)
 
 ```
