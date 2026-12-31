@@ -237,6 +237,15 @@ test('pago simulado activa la cuota', async () => {
   assert.equal(after.body.user.cuota_status, 'activo');
 });
 
+test('pago simulado rechaza plan o medio inválido', async () => {
+  const socio = makeClient();
+  await socio.post('/api/auth/register', {
+    nombre: 'Pago', apellido: 'Invalido', email: 'pagoinvalido@test.com', password: 'clave1234',
+  });
+  const bad = await socio.post('/api/payments/simulate', { plan: 'oro-24-kilates', metodo: 'mercadopago' });
+  assert.equal(bad.status, 400);
+});
+
 test('cabeceras de seguridad básicas están presentes', async () => {
   const res = await fetch(baseUrl + '/');
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
