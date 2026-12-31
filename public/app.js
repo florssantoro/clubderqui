@@ -78,9 +78,9 @@ function renderAccountArea() {
   const navAdminMobile = document.getElementById('nav-admin-mobile');
 
   if (currentUser) {
-    const initials = ((currentUser.nombre[0] || '') + (currentUser.apellido[0] || '')).toUpperCase();
+    const initials = escapeHtml(((currentUser.nombre[0] || '') + (currentUser.apellido[0] || '')).toUpperCase());
     desktop.innerHTML = `<a href="#perfil" class="account-link"><span class="avatar-sm">${initials}</span>Mi perfil</a>`;
-    mobile.innerHTML = `<a href="#perfil" class="nav-link" data-hash="perfil" style="font-weight:700;">Mi perfil (${currentUser.nombre})</a>`;
+    mobile.innerHTML = `<a href="#perfil" class="nav-link" data-hash="perfil" style="font-weight:700;">Mi perfil (${escapeHtml(currentUser.nombre)})</a>`;
     const isAdmin = currentUser.role === 'prensa' || currentUser.role === 'superadmin';
     navAdmin.classList.toggle('hidden-el', !isAdmin);
     navAdminMobile.classList.toggle('hidden-el', !isAdmin);
