@@ -1089,6 +1089,12 @@ document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
 document.getElementById('theme-toggle-mobile').addEventListener('click', toggleTheme);
 applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
 
+/* Sombra del header al bajar la página, para que se note que queda flotando arriba. */
+const siteHeader = document.querySelector('header');
+window.addEventListener('scroll', function () {
+  siteHeader.classList.toggle('is-scrolled', window.scrollY > 8);
+}, { passive: true });
+
 window.addEventListener('hashchange', route);
 window.addEventListener('DOMContentLoaded', async function () {
   setAuthTab('login');
