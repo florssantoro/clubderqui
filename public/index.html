@@ -549,7 +549,23 @@
             </form>
             <p id="mem-created-msg" class="ok-text hidden-el"></p>
           </div>
-          <div class="table-wrap"><table class="data-table" id="admin-members-table"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Cuota</th><th>Desde</th></tr></thead><tbody></tbody></table></div>
+
+          <div class="admin-card">
+            <h3>Importar socios existentes desde planilla (CSV)</h3>
+            <p style="font-size:13px; color:var(--gray); margin-bottom:14px;">Pegá o subí un CSV con columnas <code>nombre,apellido,email,telefono</code> (con esa fila de encabezado). Se da de alta a todos de una vez, cada uno con contraseña temporal.</p>
+            <div class="form-group">
+              <label>Archivo CSV</label>
+              <input id="csv-file-input" type="file" accept=".csv,text/csv">
+            </div>
+            <div class="form-group">
+              <label>O pegá el contenido acá</label>
+              <textarea id="csv-text-input" rows="4" placeholder="nombre,apellido,email,telefono&#10;Juan,Pérez,juan@ejemplo.com,1122334455"></textarea>
+            </div>
+            <button type="button" id="csv-import-btn" class="btn-primary">Importar</button>
+            <div id="csv-import-result" style="margin-top:14px; font-size:13px;"></div>
+          </div>
+
+          <div class="table-wrap"><table class="data-table" id="admin-members-table"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Cuota</th><th>Desde</th><th></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <!-- pagos -->

@@ -41,6 +41,51 @@ router.post('/', requireRole('superadmin'), (req, res) => {
   res.status(201).json({ member: publicUser(created), temp_password: tempPassword });
 });
 
+// Para cargar de una sola vez a los socios que ya existen en una planilla (CSV: nombre,apellido,email,telefono).
+router.post('/bulk-import', requireRole('superadmin'), (req, res) => {
+  const { members } = req.body || {};
+  if (!Array.isArray(members) || members.length === 0) {
+    return res.status(400).json({ error: 'No se recibió ninguna fila para importar.' });
+  }
+  if (members.length > 1000) {
+    return res.status(400).json({ error: 'Demasiadas filas en un solo import (máximo 1000).' });
+  }
+
+  const created = [];
+  const skipped = [];
+
+  const insert = db.prepare(`
+    INSERT INTO users (nombre, apellido, email, password_hash, role, telefono, cuota_status)
+    VALUES (?, ?, ?, ?, 'socio', ?, 'pendiente')
+  `);
+  const findByEmail = db.prepare('SELECT id FROM users WHERE email = ?');
+
+  const run = db.transaction((rows) => {
+    for (const row of rows) {
+      const nombre = (row.nombre || '').trim();
+      const apellido = (row.apellido || '').trim();
+      const email = (row.email || '').trim().toLowerCase();
+      const telefono = (row.telefono || '').trim();
+
+      if (!nombre || !apellido || !email) {
+        skipped.push({ email: email || '(sin email)', motivo: 'Faltan datos obligatorios.' });
+        continue;
+      }
+      if (findByEmail.get(email)) {
+        skipped.push({ email, motivo: 'Ya existe una cuenta con ese email.' });
+        continue;
+      }
+      const tempPassword = crypto.randomBytes(4).toString('hex');
+      const hash = bcrypt.hashSync(tempPassword, 10);
+      insert.run(nombre, apellido, email, hash, telefono);
+      created.push({ email, nombre, apellido, temp_password: tempPassword });
+    }
+  });
+  run(members);
+
+  res.status(201).json({ created, skipped });
+});
+
 router.patch('/:id', requireRole('superadmin'), (req, res) => {
   const { cuota_status, role } = req.body || {};
   const member = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);

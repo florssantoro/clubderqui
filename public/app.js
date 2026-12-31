@@ -268,10 +268,39 @@ async function loadAdminTab(tab) {
       <tr>
         <td>${escapeHtml(m.nombre + ' ' + m.apellido)}</td>
         <td>${escapeHtml(m.email)}</td>
-        <td><span class="role-pill role-${m.role}">${m.role}</span></td>
-        <td>${m.cuota_status === 'activo' ? '<span class="stat-ok">Activa</span>' : '<span class="stat-pending">Pendiente</span>'}</td>
+        <td>
+          <select class="js-member-role" data-id="${m.id}" style="font-size:12px; padding:4px;">
+            <option value="socio" ${m.role === 'socio' ? 'selected' : ''}>Socio</option>
+            <option value="prensa" ${m.role === 'prensa' ? 'selected' : ''}>Prensa</option>
+            <option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadmin</option>
+          </select>
+        </td>
+        <td>
+          <button class="js-member-cuota ${m.cuota_status === 'activo' ? 'btn-secondary' : 'btn-enroll'}" data-id="${m.id}" data-current="${m.cuota_status}" style="font-size:12px; padding:5px 10px;">
+            ${m.cuota_status === 'activo' ? 'Activa — marcar pendiente' : 'Pendiente — marcar activa'}
+          </button>
+        </td>
         <td>${formatDate(m.created_at)}</td>
       </tr>`).join('');
+
+    tbody.querySelectorAll('.js-member-role').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        await api(`/members/${sel.dataset.id}`, { method: 'PATCH', body: { role: sel.value } });
+        if (currentUser && Number(sel.dataset.id) === currentUser.id) {
+          const data = await api('/auth/me');
+          currentUser = data.user;
+          renderAccountArea();
+        }
+        loadAdminTab('socios');
+      });
+    });
+    tbody.querySelectorAll('.js-member-cuota').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nuevo = btn.dataset.current === 'activo' ? 'pendiente' : 'activo';
+        await api(`/members/${btn.dataset.id}`, { method: 'PATCH', body: { cuota_status: nuevo } });
+        loadAdminTab('socios');
+      });
+    });
   }
   if (tab === 'pagos') {
     const { payments } = await api('/payments');
@@ -511,6 +540,74 @@ document.getElementById('form-admin-activity').addEventListener('submit', async 
   }
   cancelActivityEdit();
   loadAdminTab('actividades');
+});
+
+function parseMembersCsv(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+  if (lines.length === 0) return [];
+  const header = lines[0].split(',').map(h => h.trim().toLowerCase());
+  const idx = {
+    nombre: header.indexOf('nombre'),
+    apellido: header.indexOf('apellido'),
+    email: header.indexOf('email'),
+    telefono: header.indexOf('telefono'),
+  };
+  const dataLines = (idx.nombre === -1 || idx.email === -1) ? lines : lines.slice(1);
+  const safeIdx = (idx.nombre === -1 || idx.email === -1) ? { nombre: 0, apellido: 1, email: 2, telefono: 3 } : idx;
+  return dataLines.map(line => {
+    const cols = line.split(',').map(c => c.trim());
+    return {
+      nombre: cols[safeIdx.nombre] || '',
+      apellido: cols[safeIdx.apellido] || '',
+      email: cols[safeIdx.email] || '',
+      telefono: safeIdx.telefono >= 0 ? (cols[safeIdx.telefono] || '') : '',
+    };
+  });
+}
+
+document.getElementById('csv-import-btn').addEventListener('click', async function () {
+  const resultBox = document.getElementById('csv-import-result');
+  const fileInput = document.getElementById('csv-file-input');
+  const textInput = document.getElementById('csv-text-input');
+  let text = textInput.value.trim();
+  if (!text && fileInput.files[0]) {
+    text = await fileInput.files[0].text();
+  }
+  if (!text) {
+    resultBox.innerHTML = '<span class="error-text">Subí un archivo o pegá el contenido CSV primero.</span>';
+    return;
+  }
+  const members = parseMembersCsv(text);
+  if (members.length === 0) {
+    resultBox.innerHTML = '<span class="error-text">No se encontraron filas para importar.</span>';
+    return;
+  }
+  this.disabled = true;
+  this.textContent = 'Importando...';
+  try {
+    const data = await api('/members/bulk-import', { method: 'POST', body: { members } });
+    let html = `<p class="ok-text">Se cargaron ${data.created.length} socios nuevos.</p>`;
+    if (data.created.length) {
+      html += '<ul style="font-size:12px; color:#4b5563; margin-top:6px;">' +
+        data.created.map(c => `<li>${escapeHtml(c.email)} — contraseña temporal: <strong>${escapeHtml(c.temp_password)}</strong></li>`).join('') +
+        '</ul>';
+    }
+    if (data.skipped.length) {
+      html += `<p class="error-text" style="margin-top:10px;">${data.skipped.length} filas no se importaron:</p>` +
+        '<ul style="font-size:12px; color:#dc2626;">' +
+        data.skipped.map(s => `<li>${escapeHtml(s.email)} — ${escapeHtml(s.motivo)}</li>`).join('') +
+        '</ul>';
+    }
+    resultBox.innerHTML = html;
+    textInput.value = '';
+    fileInput.value = '';
+    loadAdminTab('socios');
+  } catch (e) {
+    resultBox.innerHTML = `<span class="error-text">${escapeHtml(e.message)}</span>`;
+  } finally {
+    this.disabled = false;
+    this.textContent = 'Importar';
+  }
 });
 
 document.getElementById('burger-btn').addEventListener('click', function () {
