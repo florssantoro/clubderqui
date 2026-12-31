@@ -296,8 +296,20 @@ async function loadAdminTab(tab) {
           </button>
         </td>
         <td>${formatDate(m.created_at)}</td>
+        <td><button class="btn-danger js-member-delete" data-id="${m.id}" data-nombre="${escapeHtml(m.nombre + ' ' + m.apellido)}">Borrar</button></td>
       </tr>`).join('');
 
+    tbody.querySelectorAll('.js-member-delete').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm(`¿Borrar la cuenta de ${btn.dataset.nombre}? Esta acción no se puede deshacer.`)) return;
+        try {
+          await api(`/members/${btn.dataset.id}`, { method: 'DELETE' });
+          loadAdminTab('socios');
+        } catch (e) {
+          alert(e.message);
+        }
+      });
+    });
     tbody.querySelectorAll('.js-member-role').forEach(sel => {
       sel.addEventListener('change', async () => {
         await api(`/members/${sel.dataset.id}`, { method: 'PATCH', body: { role: sel.value } });

@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { requireLogin } = require('../middleware/auth');
+const { isValidEmail } = require('../utils/validate');
 
 const router = express.Router();
 
@@ -38,6 +39,9 @@ router.post('/register', (req, res) => {
   const { nombre, apellido, email, telefono, password } = req.body || {};
   if (!nombre || !apellido || !email || !password) {
     return res.status(400).json({ error: 'Faltan datos obligatorios.' });
+  }
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'El email no parece válido.' });
   }
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.trim().toLowerCase());
   if (existing) {

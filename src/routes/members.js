@@ -3,6 +3,12 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { requireRole } = require('../middleware/auth');
+const { isValidEmail } = require('../utils/validate');
+
+function countSuperadmins(excludingId) {
+  const row = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'superadmin' AND id != ?").get(excludingId ?? -1);
+  return row.c;
+}
 
 const router = express.Router();
 
@@ -23,6 +29,7 @@ router.get('/', requireRole('superadmin'), (req, res) => {
 router.post('/', requireRole('superadmin'), (req, res) => {
   const { nombre, apellido, email, telefono, role, cuota_status } = req.body || {};
   if (!nombre || !apellido || !email) return res.status(400).json({ error: 'Faltan datos obligatorios.' });
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'El email no parece válido.' });
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.trim().toLowerCase());
   if (existing) return res.status(409).json({ error: 'Ya existe una cuenta con ese email.' });
 
@@ -71,6 +78,10 @@ router.post('/bulk-import', requireRole('superadmin'), (req, res) => {
         skipped.push({ email: email || '(sin email)', motivo: 'Faltan datos obligatorios.' });
         continue;
       }
+      if (!isValidEmail(email)) {
+        skipped.push({ email, motivo: 'El email no parece válido.' });
+        continue;
+      }
       if (findByEmail.get(email)) {
         skipped.push({ email, motivo: 'Ya existe una cuenta con ese email.' });
         continue;
@@ -95,10 +106,26 @@ router.patch('/:id', requireRole('superadmin'), (req, res) => {
     db.prepare('UPDATE users SET cuota_status = ? WHERE id = ?').run(cuota_status, member.id);
   }
   if (role && ['socio', 'prensa', 'superadmin'].includes(role)) {
+    if (member.role === 'superadmin' && role !== 'superadmin' && countSuperadmins(member.id) === 0) {
+      return res.status(400).json({ error: 'No podés sacarle el rol de superadmin: es el único que queda.' });
+    }
     db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, member.id);
   }
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(member.id);
   res.json({ member: publicUser(updated) });
+});
+
+router.delete('/:id', requireRole('superadmin'), (req, res) => {
+  const member = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!member) return res.status(404).json({ error: 'Socio no encontrado.' });
+  if (member.id === req.user.id) {
+    return res.status(400).json({ error: 'No podés borrar tu propia cuenta desde acá.' });
+  }
+  if (member.role === 'superadmin' && countSuperadmins(member.id) === 0) {
+    return res.status(400).json({ error: 'No podés borrar al único superadmin que queda.' });
+  }
+  db.prepare('DELETE FROM users WHERE id = ?').run(member.id);
+  res.json({ ok: true });
 });
 
 module.exports = router;

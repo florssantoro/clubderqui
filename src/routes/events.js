@@ -18,6 +18,28 @@ router.post('/', requireRole('superadmin'), (req, res) => {
   res.status(201).json({ event: created });
 });
 
+router.put('/:id', requireRole('superadmin'), (req, res) => {
+  const existing = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Evento no encontrado.' });
+  const { title, fecha, hora, lugar } = req.body || {};
+  db.prepare(`
+    UPDATE events SET
+      title = COALESCE(?, title),
+      fecha = COALESCE(?, fecha),
+      hora = ?,
+      lugar = ?
+    WHERE id = ?
+  `).run(
+    title ? title.trim() : null,
+    fecha || null,
+    hora !== undefined ? (hora || null) : existing.hora,
+    lugar !== undefined ? (lugar || null) : existing.lugar,
+    existing.id
+  );
+  const updated = db.prepare('SELECT * FROM events WHERE id = ?').get(existing.id);
+  res.json({ event: updated });
+});
+
 router.delete('/:id', requireRole('superadmin'), (req, res) => {
   db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
