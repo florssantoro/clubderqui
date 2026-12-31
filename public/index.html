@@ -463,12 +463,14 @@
         <!-- noticias -->
         <div id="admin-panel-noticias" class="admin-panel">
           <div class="admin-card">
-            <h3>Publicar noticia</h3>
+            <h3 id="news-form-title">Publicar noticia</h3>
             <form id="form-admin-news">
+              <input type="hidden" id="news-id" value="">
               <div class="form-group"><label>Título</label><input id="news-title" type="text" required></div>
               <div class="form-group"><label>Contenido</label><textarea id="news-body" rows="3" required></textarea></div>
               <div class="form-group"><label>Imagen (URL opcional, ej: /images/gallery1.jpg)</label><input id="news-image" type="text" placeholder="/images/gallery1.jpg"></div>
-              <button type="submit" class="btn-primary">Publicar</button>
+              <button type="submit" id="news-submit-btn" class="btn-primary">Publicar</button>
+              <button type="button" id="news-cancel-btn" class="btn-secondary hidden-el" onclick="cancelNewsEdit()">Cancelar edición</button>
             </form>
           </div>
           <div class="table-wrap"><table class="data-table" id="admin-news-table"><thead><tr><th>Fecha</th><th>Título</th><th>Autor</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -477,8 +479,9 @@
         <!-- fixtures -->
         <div id="admin-panel-fixtures" class="admin-panel">
           <div class="admin-card">
-            <h3>Cargar partido</h3>
+            <h3 id="fixture-form-title">Cargar partido</h3>
             <form id="form-admin-fixture">
+              <input type="hidden" id="fx-id" value="">
               <div class="form-row-2">
                 <div class="form-group"><label>Deporte</label><input id="fx-deporte" type="text" required placeholder="Fútbol"></div>
                 <div class="form-group"><label>Rival</label><input id="fx-rival" type="text" required></div>
@@ -488,7 +491,9 @@
                 <div class="form-group"><label>Hora</label><input id="fx-hora" type="time" required></div>
               </div>
               <div class="form-group"><label>Lugar</label><input id="fx-lugar" type="text" placeholder="Cancha local"></div>
-              <button type="submit" class="btn-primary">Cargar partido</button>
+              <div class="form-group"><label>Resultado (opcional)</label><input id="fx-resultado" type="text" placeholder="Ej: 2 - 1"></div>
+              <button type="submit" id="fx-submit-btn" class="btn-primary">Cargar partido</button>
+              <button type="button" id="fx-cancel-btn" class="btn-secondary hidden-el" onclick="cancelFixtureEdit()">Cancelar edición</button>
             </form>
           </div>
           <div class="table-wrap"><table class="data-table" id="admin-fixtures-table"><thead><tr><th>Fecha</th><th>Deporte</th><th>Rival</th><th>Resultado</th><th></th></tr></thead><tbody></tbody></table></div>

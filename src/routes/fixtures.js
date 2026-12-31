@@ -20,9 +20,28 @@ router.post('/', requireRole('superadmin'), (req, res) => {
 });
 
 router.put('/:id', requireRole('superadmin'), (req, res) => {
-  const { resultado } = req.body || {};
-  db.prepare('UPDATE fixtures SET resultado = ? WHERE id = ?').run(resultado ?? null, req.params.id);
-  const updated = db.prepare('SELECT * FROM fixtures WHERE id = ?').get(req.params.id);
+  const existing = db.prepare('SELECT * FROM fixtures WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Partido no encontrado.' });
+  const { deporte, rival, fecha, hora, lugar, resultado } = req.body || {};
+  db.prepare(`
+    UPDATE fixtures SET
+      deporte = COALESCE(?, deporte),
+      rival = COALESCE(?, rival),
+      fecha = COALESCE(?, fecha),
+      hora = COALESCE(?, hora),
+      lugar = ?,
+      resultado = ?
+    WHERE id = ?
+  `).run(
+    deporte ? deporte.trim() : null,
+    rival ? rival.trim() : null,
+    fecha || null,
+    hora || null,
+    lugar !== undefined ? (lugar || null) : existing.lugar,
+    resultado !== undefined ? (resultado || null) : existing.resultado,
+    existing.id
+  );
+  const updated = db.prepare('SELECT * FROM fixtures WHERE id = ?').get(existing.id);
   res.json({ fixture: updated });
 });
 

@@ -219,8 +219,14 @@ async function loadAdminTab(tab) {
         <td>${formatDate(n.published_at)}</td>
         <td>${escapeHtml(n.title)}</td>
         <td>${escapeHtml((n.author_nombre || '') + ' ' + (n.author_apellido || ''))}</td>
-        <td><button class="btn-danger" onclick="deleteNews(${n.id})">Borrar</button></td>
+        <td>
+          <button class="btn-secondary js-edit-news" data-id="${n.id}" data-title="${escapeHtml(n.title)}" data-body="${escapeHtml(n.body)}" data-image="${escapeHtml(n.image_url || '')}">Editar</button>
+          <button class="btn-danger" onclick="deleteNews(${n.id})">Borrar</button>
+        </td>
       </tr>`).join('');
+    tbody.querySelectorAll('.js-edit-news').forEach(btn => {
+      btn.addEventListener('click', () => startNewsEdit(btn.dataset.id, btn.dataset.title, btn.dataset.body, btn.dataset.image));
+    });
   }
   if (tab === 'fixtures') {
     const { fixtures } = await api('/fixtures');
@@ -231,8 +237,17 @@ async function loadAdminTab(tab) {
         <td>${escapeHtml(f.deporte)}</td>
         <td>${escapeHtml(f.rival)}</td>
         <td>${escapeHtml(f.resultado || '—')}</td>
-        <td><button class="btn-danger" onclick="deleteFixture(${f.id})">Borrar</button></td>
+        <td>
+          <button class="btn-secondary js-edit-fixture"
+            data-id="${f.id}" data-deporte="${escapeHtml(f.deporte)}" data-rival="${escapeHtml(f.rival)}"
+            data-fecha="${escapeHtml(f.fecha)}" data-hora="${escapeHtml(f.hora)}"
+            data-lugar="${escapeHtml(f.lugar || '')}" data-resultado="${escapeHtml(f.resultado || '')}">Editar</button>
+          <button class="btn-danger" onclick="deleteFixture(${f.id})">Borrar</button>
+        </td>
       </tr>`).join('');
+    tbody.querySelectorAll('.js-edit-fixture').forEach(btn => {
+      btn.addEventListener('click', () => startFixtureEdit(btn.dataset));
+    });
   }
   if (tab === 'eventos') {
     const { events } = await api('/events');
@@ -336,6 +351,45 @@ function cancelActivityEdit() {
   document.getElementById('activity-form-title').textContent = 'Nueva actividad';
   document.getElementById('act-submit-btn').textContent = 'Crear actividad';
   document.getElementById('act-cancel-btn').classList.add('hidden-el');
+}
+
+function startNewsEdit(id, title, body, image) {
+  document.getElementById('news-id').value = id;
+  document.getElementById('news-title').value = title;
+  document.getElementById('news-body').value = body;
+  document.getElementById('news-image').value = image;
+  document.getElementById('news-form-title').textContent = 'Editar noticia';
+  document.getElementById('news-submit-btn').textContent = 'Guardar cambios';
+  document.getElementById('news-cancel-btn').classList.remove('hidden-el');
+}
+
+function cancelNewsEdit() {
+  document.getElementById('form-admin-news').reset();
+  document.getElementById('news-id').value = '';
+  document.getElementById('news-form-title').textContent = 'Publicar noticia';
+  document.getElementById('news-submit-btn').textContent = 'Publicar';
+  document.getElementById('news-cancel-btn').classList.add('hidden-el');
+}
+
+function startFixtureEdit(data) {
+  document.getElementById('fx-id').value = data.id;
+  document.getElementById('fx-deporte').value = data.deporte;
+  document.getElementById('fx-rival').value = data.rival;
+  document.getElementById('fx-fecha').value = data.fecha;
+  document.getElementById('fx-hora').value = data.hora;
+  document.getElementById('fx-lugar').value = data.lugar;
+  document.getElementById('fx-resultado').value = data.resultado;
+  document.getElementById('fixture-form-title').textContent = 'Editar partido';
+  document.getElementById('fx-submit-btn').textContent = 'Guardar cambios';
+  document.getElementById('fx-cancel-btn').classList.remove('hidden-el');
+}
+
+function cancelFixtureEdit() {
+  document.getElementById('form-admin-fixture').reset();
+  document.getElementById('fx-id').value = '';
+  document.getElementById('fixture-form-title').textContent = 'Cargar partido';
+  document.getElementById('fx-submit-btn').textContent = 'Cargar partido';
+  document.getElementById('fx-cancel-btn').classList.add('hidden-el');
 }
 
 /* ---------- Colegio (tabs estáticas) ---------- */
@@ -470,25 +524,38 @@ document.getElementById('form-pago').addEventListener('submit', async function (
 
 document.getElementById('form-admin-news').addEventListener('submit', async function (e) {
   e.preventDefault();
-  await api('/news', { method: 'POST', body: {
+  const id = document.getElementById('news-id').value;
+  const body = {
     title: document.getElementById('news-title').value.trim(),
     body: document.getElementById('news-body').value.trim(),
     image_url: document.getElementById('news-image').value.trim() || null,
-  }});
-  this.reset();
+  };
+  if (id) {
+    await api(`/news/${id}`, { method: 'PUT', body });
+  } else {
+    await api('/news', { method: 'POST', body });
+  }
+  cancelNewsEdit();
   loadAdminTab('noticias');
 });
 
 document.getElementById('form-admin-fixture').addEventListener('submit', async function (e) {
   e.preventDefault();
-  await api('/fixtures', { method: 'POST', body: {
+  const id = document.getElementById('fx-id').value;
+  const body = {
     deporte: document.getElementById('fx-deporte').value.trim(),
     rival: document.getElementById('fx-rival').value.trim(),
     fecha: document.getElementById('fx-fecha').value,
     hora: document.getElementById('fx-hora').value,
     lugar: document.getElementById('fx-lugar').value.trim(),
-  }});
-  this.reset();
+    resultado: document.getElementById('fx-resultado').value.trim(),
+  };
+  if (id) {
+    await api(`/fixtures/${id}`, { method: 'PUT', body });
+  } else {
+    await api('/fixtures', { method: 'POST', body });
+  }
+  cancelFixtureEdit();
   loadAdminTab('fixtures');
 });
 
