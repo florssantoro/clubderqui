@@ -383,6 +383,16 @@
           <h3 style="margin-bottom:12px;">Mis actividades</h3>
           <ul id="perfil-actividades"></ul>
         </div>
+
+        <div class="admin-card" style="margin-top:24px;">
+          <h3 style="margin-bottom:12px;">Cambiar mi contraseña</h3>
+          <form id="form-change-password">
+            <div class="form-group"><label>Contraseña actual</label><input id="cp-current" type="password" required></div>
+            <div class="form-group"><label>Contraseña nueva</label><input id="cp-new" type="password" required minlength="4"></div>
+            <button type="submit" class="btn-primary">Guardar contraseña</button>
+            <p id="cp-msg" class="hidden-el" style="margin-top:8px;"></p>
+          </form>
+        </div>
       </div>
     </div>
   </section>
@@ -565,7 +575,7 @@
             <div id="csv-import-result" style="margin-top:14px; font-size:13px;"></div>
           </div>
 
-          <div class="table-wrap"><table class="data-table" id="admin-members-table"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Cuota</th><th>Desde</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table class="data-table" id="admin-members-table"><thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Cuota</th><th>Desde</th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <!-- pagos -->

@@ -610,6 +610,25 @@ document.getElementById('csv-import-btn').addEventListener('click', async functi
   }
 });
 
+document.getElementById('form-change-password').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const msg = document.getElementById('cp-msg');
+  try {
+    await api('/auth/change-password', { method: 'POST', body: {
+      current_password: document.getElementById('cp-current').value,
+      new_password: document.getElementById('cp-new').value,
+    }});
+    msg.textContent = 'Contraseña actualizada.';
+    msg.className = 'ok-text';
+    msg.classList.remove('hidden-el');
+    this.reset();
+  } catch (e2) {
+    msg.textContent = e2.message;
+    msg.className = 'error-text';
+    msg.classList.remove('hidden-el');
+  }
+});
+
 document.getElementById('burger-btn').addEventListener('click', function () {
   const nav = document.getElementById('mobile-nav');
   const nowHidden = nav.classList.toggle('hidden');

@@ -48,6 +48,11 @@ como haría cualquier persona real.
 - Los permisos por rol: un socio no puede publicar noticias, prensa no puede
   cargar fixtures ni ver la lista de socios, y todo eso se controla en el
   servidor (no es solo esconder un botón en la pantalla).
+- Cada socio puede cambiar su propia contraseña desde su perfil (importante
+  para quien se dio de alta con la contraseña temporal del import por CSV).
+- Un freno básico a fuerza bruta: después de muchos intentos de login
+  fallidos seguidos para el mismo email, el servidor bloquea ese email por
+  unos minutos, se use la contraseña correcta o no.
 
 **Todavía es una simulación, a propósito:**
 - El pago de la cuota: queda registrado en la base (tabla de pagos) y marca
