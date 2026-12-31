@@ -340,13 +340,47 @@ async function loadAdminTab(tab) {
         <td>${escapeHtml(p.metodo)}</td>
         <td>${escapeHtml(p.status)}</td>
       </tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay pagos registrados.</td></tr>';
+
+    document.getElementById('payments-export-btn').onclick = () => {
+      const header = 'fecha,socio,email,plan,medio,estado';
+      const csvEscape = (v) => `"${String(v).replace(/"/g, '""')}"`;
+      const rows = payments.map(p => [
+        p.created_at, `${p.nombre} ${p.apellido}`, p.email, p.plan, p.metodo, p.status,
+      ].map(csvEscape).join(','));
+      const csv = [header, ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pagos-clubderqui-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    };
   }
 }
 
-async function deleteNews(id) { await api(`/news/${id}`, { method: 'DELETE' }); loadAdminTab('noticias'); }
-async function deleteFixture(id) { await api(`/fixtures/${id}`, { method: 'DELETE' }); loadAdminTab('fixtures'); }
-async function deleteEvent(id) { await api(`/events/${id}`, { method: 'DELETE' }); loadAdminTab('eventos'); }
-async function deleteActivity(id) { await api(`/activities/${id}`, { method: 'DELETE' }); loadAdminTab('actividades'); }
+async function deleteNews(id) {
+  if (!confirm('¿Borrar esta noticia? Esta acción no se puede deshacer.')) return;
+  await api(`/news/${id}`, { method: 'DELETE' });
+  loadAdminTab('noticias');
+}
+async function deleteFixture(id) {
+  if (!confirm('¿Borrar este partido? Esta acción no se puede deshacer.')) return;
+  await api(`/fixtures/${id}`, { method: 'DELETE' });
+  loadAdminTab('fixtures');
+}
+async function deleteEvent(id) {
+  if (!confirm('¿Borrar este evento? Esta acción no se puede deshacer.')) return;
+  await api(`/events/${id}`, { method: 'DELETE' });
+  loadAdminTab('eventos');
+}
+async function deleteActivity(id) {
+  if (!confirm('¿Borrar esta actividad? Los socios inscriptos perderán su inscripción. Esta acción no se puede deshacer.')) return;
+  await api(`/activities/${id}`, { method: 'DELETE' });
+  loadAdminTab('actividades');
+}
 
 function startActivityEdit(id, nombre, descripcion) {
   document.getElementById('act-id').value = id;
