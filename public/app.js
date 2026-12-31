@@ -1,5 +1,62 @@
 let currentUser = null;
 let activitiesCache = [];
+let membersCache = [];
+
+function renderMembersTable(members) {
+  const tbody = document.querySelector('#admin-members-table tbody');
+  tbody.innerHTML = members.map(m => `
+    <tr>
+      <td>${escapeHtml(m.nombre + ' ' + m.apellido)}</td>
+      <td>${escapeHtml(m.email)}</td>
+      <td>
+        <select class="js-member-role" data-id="${m.id}" style="font-size:12px; padding:4px;">
+          <option value="socio" ${m.role === 'socio' ? 'selected' : ''}>Socio</option>
+          <option value="prensa" ${m.role === 'prensa' ? 'selected' : ''}>Prensa</option>
+          <option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadmin</option>
+        </select>
+      </td>
+      <td>
+        <button class="js-member-cuota ${m.cuota_status === 'activo' ? 'btn-secondary' : 'btn-enroll'}" data-id="${m.id}" data-current="${m.cuota_status}" style="font-size:12px; padding:5px 10px;">
+          ${m.cuota_status === 'activo' ? 'Activa — marcar pendiente' : 'Pendiente — marcar activa'}
+        </button>
+      </td>
+      <td>${formatDate(m.created_at)}</td>
+      <td><button class="btn-danger js-member-delete" data-id="${m.id}" data-nombre="${escapeHtml(m.nombre + ' ' + m.apellido)}">Borrar</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">No se encontraron socios.</td></tr>';
+
+  document.getElementById('members-count').textContent =
+    `${members.length} socio${members.length === 1 ? '' : 's'}${membersCache.length !== members.length ? ` de ${membersCache.length}` : ''}`;
+
+  tbody.querySelectorAll('.js-member-delete').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!confirm(`¿Borrar la cuenta de ${btn.dataset.nombre}? Esta acción no se puede deshacer.`)) return;
+      try {
+        await api(`/members/${btn.dataset.id}`, { method: 'DELETE' });
+        loadAdminTab('socios');
+      } catch (e) {
+        alert(e.message);
+      }
+    });
+  });
+  tbody.querySelectorAll('.js-member-role').forEach(sel => {
+    sel.addEventListener('change', async () => {
+      await api(`/members/${sel.dataset.id}`, { method: 'PATCH', body: { role: sel.value } });
+      if (currentUser && Number(sel.dataset.id) === currentUser.id) {
+        const data = await api('/auth/me');
+        currentUser = data.user;
+        renderAccountArea();
+      }
+      loadAdminTab('socios');
+    });
+  });
+  tbody.querySelectorAll('.js-member-cuota').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const nuevo = btn.dataset.current === 'activo' ? 'pendiente' : 'activo';
+      await api(`/members/${btn.dataset.id}`, { method: 'PATCH', body: { cuota_status: nuevo } });
+      loadAdminTab('socios');
+    });
+  });
+}
 
 async function api(path, options = {}) {
   const res = await fetch('/api' + path, {
@@ -288,56 +345,17 @@ async function loadAdminTab(tab) {
   }
   if (tab === 'socios') {
     const { members } = await api('/members');
-    const tbody = document.querySelector('#admin-members-table tbody');
-    tbody.innerHTML = members.map(m => `
-      <tr>
-        <td>${escapeHtml(m.nombre + ' ' + m.apellido)}</td>
-        <td>${escapeHtml(m.email)}</td>
-        <td>
-          <select class="js-member-role" data-id="${m.id}" style="font-size:12px; padding:4px;">
-            <option value="socio" ${m.role === 'socio' ? 'selected' : ''}>Socio</option>
-            <option value="prensa" ${m.role === 'prensa' ? 'selected' : ''}>Prensa</option>
-            <option value="superadmin" ${m.role === 'superadmin' ? 'selected' : ''}>Superadmin</option>
-          </select>
-        </td>
-        <td>
-          <button class="js-member-cuota ${m.cuota_status === 'activo' ? 'btn-secondary' : 'btn-enroll'}" data-id="${m.id}" data-current="${m.cuota_status}" style="font-size:12px; padding:5px 10px;">
-            ${m.cuota_status === 'activo' ? 'Activa — marcar pendiente' : 'Pendiente — marcar activa'}
-          </button>
-        </td>
-        <td>${formatDate(m.created_at)}</td>
-        <td><button class="btn-danger js-member-delete" data-id="${m.id}" data-nombre="${escapeHtml(m.nombre + ' ' + m.apellido)}">Borrar</button></td>
-      </tr>`).join('');
-
-    tbody.querySelectorAll('.js-member-delete').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        if (!confirm(`¿Borrar la cuenta de ${btn.dataset.nombre}? Esta acción no se puede deshacer.`)) return;
-        try {
-          await api(`/members/${btn.dataset.id}`, { method: 'DELETE' });
-          loadAdminTab('socios');
-        } catch (e) {
-          alert(e.message);
-        }
-      });
-    });
-    tbody.querySelectorAll('.js-member-role').forEach(sel => {
-      sel.addEventListener('change', async () => {
-        await api(`/members/${sel.dataset.id}`, { method: 'PATCH', body: { role: sel.value } });
-        if (currentUser && Number(sel.dataset.id) === currentUser.id) {
-          const data = await api('/auth/me');
-          currentUser = data.user;
-          renderAccountArea();
-        }
-        loadAdminTab('socios');
-      });
-    });
-    tbody.querySelectorAll('.js-member-cuota').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const nuevo = btn.dataset.current === 'activo' ? 'pendiente' : 'activo';
-        await api(`/members/${btn.dataset.id}`, { method: 'PATCH', body: { cuota_status: nuevo } });
-        loadAdminTab('socios');
-      });
-    });
+    membersCache = members;
+    renderMembersTable(members);
+    const searchInput = document.getElementById('members-search');
+    searchInput.value = '';
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = q
+        ? membersCache.filter(m => (m.nombre + ' ' + m.apellido + ' ' + m.email).toLowerCase().includes(q))
+        : membersCache;
+      renderMembersTable(filtered);
+    };
   }
   if (tab === 'pagos') {
     const { payments } = await api('/payments');
