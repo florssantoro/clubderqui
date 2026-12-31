@@ -176,6 +176,79 @@ Local, en tu computadora, ninguna de estas hace falta: el servidor arranca
 igual, sin `NODE_ENV=production`, por http y con un secreto de sesión por
 defecto (obviamente no apto para producción real).
 
+## Subirlo a un servidor real (AWS Lightsail paso a paso)
+
+Esto asume que ya conseguiste acceso a AWS y, si vas a usar el dominio real,
+acceso a la gestión de DNS de `clubderqui.org.ar` (ver más abajo qué pedir).
+Recomendado: probar primero en un subdominio (`nuevo.clubderqui.org.ar`) antes
+de reemplazar el sitio oficial.
+
+Por qué Lightsail y no EC2 a mano: mismo AWS, pero con precio fijo mensual y
+mucha menos configuración de red para arrancar.
+
+1. **Crear la instancia**: AWS Lightsail → Crear instancia → Linux/Unix →
+   sistema operativo "Ubuntu" (no uses el blueprint de WordPress) → el plan
+   más chico alcanza de sobra para un club. Anotá la IP pública que te asigna.
+2. **Conectarte por SSH** (Lightsail tiene un botón de terminal en el
+   navegador, o `ssh ubuntu@<IP>` con la clave que descargaste al crearla).
+3. **Instalar Node.js y git**:
+   ```
+   sudo apt update && sudo apt install -y nodejs npm git nginx
+   ```
+   (si `apt` trae una versión de Node muy vieja, usar
+   [nodesource](https://github.com/nodesource/distributions) para instalar
+   Node 20 o 22).
+4. **Clonar el proyecto y configurarlo**:
+   ```
+   git clone https://github.com/florssantoro/clubderqui.git
+   cd clubderqui
+   npm install
+   cp deploy/.env.example .env
+   nano .env        # completar SESSION_SECRET y lo demás que corresponda
+   npm run seed     # solo la primera vez, para crear la base con los usuarios iniciales
+   ```
+5. **Dejarlo corriendo siempre** (con `systemd`, para que arranque solo si el
+   servidor se reinicia):
+   ```
+   sudo cp deploy/clubderqui.service /etc/systemd/system/
+   sudo nano /etc/systemd/system/clubderqui.service   # ajustar User= y las rutas
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now clubderqui
+   sudo systemctl status clubderqui   # tiene que decir "active (running)"
+   ```
+6. **Poner nginx delante** (para que el sitio se vea en el puerto 80/443 en
+   vez del 3000, y para poder agregar HTTPS):
+   ```
+   sudo cp deploy/nginx-clubderqui.conf /etc/nginx/sites-available/clubderqui
+   sudo ln -s /etc/nginx/sites-available/clubderqui /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+7. **Activar HTTPS** (gratis, con Let's Encrypt):
+   ```
+   sudo apt install -y certbot python3-certbot-nginx
+   sudo certbot --nginx -d clubderqui.org.ar -d www.clubderqui.org.ar
+   ```
+8. **Apuntar el dominio acá**: en la gestión de DNS, crear un registro A que
+   apunte `clubderqui.org.ar` (o el subdominio de prueba) a la IP pública de
+   la instancia de Lightsail. En Lightsail conviene además asignarle una
+   "IP estática" (son gratis mientras estén en uso) para que esa IP no
+   cambie si reiniciás la instancia.
+
+Para actualizar el sitio más adelante (cada vez que yo te traiga cambios
+nuevos): `cd clubderqui && git pull && npm install && sudo systemctl restart
+clubderqui`.
+
+### Qué pedir, concretamente, para poder hacer todo esto
+
+- Acceso a la cuenta de AWS (o que te den de alta un usuario ahí).
+- Acceso a donde se gestiona el DNS de `clubderqui.org.ar` — puede estar en
+  el hosting actual, en NIC Argentina (el registrador de dominios `.org.ar`)
+  o en otro proveedor. Si no sabés dónde es, preguntá puntualmente "¿dónde
+  están los registros DNS del dominio y quién tiene esa cuenta?": sin esto no
+  se puede apuntar el dominio a ningún lado nuevo.
+- Si vas a dar de baja el hosting actual (el que tiene el WordPress), acceso
+  a ese panel también, para poder hacer el apagado ordenado.
+
 ## Roles y qué puede hacer cada uno
 
 - **Socio**: ve su perfil, se inscribe a actividades, paga la cuota (real con
