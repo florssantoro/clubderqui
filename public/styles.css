@@ -122,6 +122,13 @@ nav.desktop-nav { display: none; align-items: center; gap: 22px; }
 .activity-staff-mini { margin-bottom: 10px; }
 .staff-mini-item { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 4px; }
 .staff-mini-item img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+
+.people-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (min-width: 640px) { .people-grid { grid-template-columns: repeat(3, 1fr); } }
+.person-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.person-card img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: #e5e7eb; }
+.person-card .person-name { font-size: 13px; font-weight: 700; line-height: 1.25; }
+.person-card .person-role { font-size: 11.5px; color: #6b7280; line-height: 1.3; }
 .btn-enroll { margin-top: 16px; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; background: var(--accent); color: #fff; }
 .btn-enroll.enrolled { background: #d1fae5; color: #047857; }
 
