@@ -13,18 +13,21 @@ const router = express.Router();
 const PLANES_VALIDOS = ['individual', 'familiar'];
 const METODOS_VALIDOS = ['mercadopago', 'transferencia'];
 
-router.post('/simulate', requireLogin, (req, res) => {
+router.post('/simulate', requireLogin, async (req, res) => {
   const { plan, metodo } = req.body || {};
   if (!plan || !metodo) return res.status(400).json({ error: 'Faltan datos del pago.' });
   if (!PLANES_VALIDOS.includes(plan) || !METODOS_VALIDOS.includes(metodo)) {
     return res.status(400).json({ error: 'Plan o medio de pago inválido.' });
   }
 
-  db.prepare(`
-    INSERT INTO payments (user_id, plan, metodo, status) VALUES (?, ?, ?, 'simulado_ok')
-  `).run(req.user.id, plan, metodo);
+  const info = db.prepare(`
+    INSERT INTO payments (user_id, plan, metodo, status, monto) VALUES (?, ?, ?, 'simulado_ok', ?)
+  `).run(req.user.id, plan, metodo, mp.PRECIOS[plan] || null);
 
   db.prepare(`UPDATE users SET cuota_status = 'activo' WHERE id = ?`).run(req.user.id);
+
+  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(info.lastInsertRowid);
+  await emitirFacturaYEnviar(payment).catch(() => { /* no debe romper la confirmación del pago */ });
 
   res.json({ ok: true });
 });
@@ -47,8 +50,8 @@ router.post('/mp/create-preference', requireLogin, async (req, res) => {
   }
   const unitPrice = mp.PRECIOS[plan];
   const info = db.prepare(`
-    INSERT INTO payments (user_id, plan, metodo, status) VALUES (?, ?, 'mercadopago', 'mp_pendiente')
-  `).run(req.user.id, plan);
+    INSERT INTO payments (user_id, plan, metodo, status, monto) VALUES (?, ?, 'mercadopago', 'mp_pendiente', ?)
+  `).run(req.user.id, plan, unitPrice);
   const paymentRowId = info.lastInsertRowid;
 
   try {
@@ -76,8 +79,8 @@ async function confirmMpPaymentById(mpPaymentId) {
     db.prepare("UPDATE payments SET status = 'mp_aprobado', mp_payment_id = ? WHERE id = ?").run(String(mpPayment.id), row.id);
     db.prepare("UPDATE users SET cuota_status = 'activo' WHERE id = ?").run(row.user_id);
     const updated = db.prepare('SELECT * FROM payments WHERE id = ?').get(row.id);
-    emitirFacturaYEnviar(updated).catch(() => { /* la emisión de factura no debe romper la confirmación del pago */ });
-    return updated;
+    await emitirFacturaYEnviar(updated).catch(() => { /* la emisión de factura no debe romper la confirmación del pago */ });
+    return db.prepare('SELECT * FROM payments WHERE id = ?').get(row.id);
   }
   const estado = `mp_${mpPayment.status}`;
   db.prepare('UPDATE payments SET status = ?, mp_payment_id = ? WHERE id = ?').run(estado, String(mpPayment.id), row.id);

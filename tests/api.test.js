@@ -8,8 +8,11 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const TEST_DB = path.join(__dirname, '..', 'data', 'test.db');
+const TEST_OUTBOX = path.join(__dirname, '..', 'data', 'test-outbox');
 fs.rmSync(TEST_DB, { force: true });
+fs.rmSync(TEST_OUTBOX, { force: true, recursive: true });
 process.env.CLUBDERQUI_DB_FILE = TEST_DB;
+process.env.CLUBDERQUI_OUTBOX_DIR = TEST_OUTBOX;
 process.env.SESSION_SECRET = 'test-secret';
 
 const app = require('../src/server');
@@ -27,6 +30,7 @@ test.before(async () => {
 test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
   fs.rmSync(TEST_DB, { force: true });
+  fs.rmSync(TEST_OUTBOX, { force: true, recursive: true });
 });
 
 // Mini cliente con cookie jar propio, porque fetch de Node no guarda cookies solo.
@@ -316,6 +320,32 @@ test('pago simulado activa la cuota', async () => {
 
   const after = await socio.get('/api/auth/me');
   assert.equal(after.body.user.cuota_status, 'activo');
+});
+
+test('al aprobarse un pago se genera un recibo PDF y se "envía" por email (sin AFIP/SMTP configurados, queda en el outbox local)', async () => {
+  const admin = await makeSuperadmin('super6@test.com');
+  const socio = makeClient();
+  await socio.post('/api/auth/register', {
+    nombre: 'Rec', apellido: 'Ibo', email: 'recibo@test.com', password: 'clave1234',
+  });
+
+  await socio.post('/api/payments/simulate', { plan: 'familiar', metodo: 'transferencia' });
+
+  const payments = await admin.get('/api/payments');
+  const row = payments.body.payments.find(p => p.email === 'recibo@test.com');
+  assert.ok(row, 'el pago debería listarse para el admin');
+  assert.equal(row.factura_cae, null, 'sin AFIP configurado no debería haber CAE');
+  assert.equal(row.invoice_email_sent, 0, 'sin SMTP configurado, no se manda un email real');
+
+  const allFiles = fs.readdirSync(TEST_OUTBOX).filter(f => f.includes('recibo@test.com'));
+  const htmlFiles = allFiles.filter(f => f.endsWith('.html'));
+  const pdfFiles = allFiles.filter(f => f.endsWith('.pdf'));
+  assert.equal(htmlFiles.length, 1, 'el email debería quedar guardado en el outbox local');
+  assert.equal(pdfFiles.length, 1, 'el recibo en PDF debería quedar adjunto en el outbox local');
+  const html = fs.readFileSync(path.join(TEST_OUTBOX, htmlFiles[0]), 'utf8');
+  assert.match(html, /Recibo de tu pago/);
+  const pdfBytes = fs.readFileSync(path.join(TEST_OUTBOX, pdfFiles[0]));
+  assert.equal(pdfBytes.subarray(0, 4).toString(), '%PDF', 'el adjunto debería ser un PDF real');
 });
 
 test('pago simulado rechaza plan o medio inválido', async () => {

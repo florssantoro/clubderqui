@@ -107,5 +107,6 @@ addColumnIfMissing('payments', 'factura_cae', 'TEXT');
 addColumnIfMissing('payments', 'factura_numero', 'TEXT');
 addColumnIfMissing('payments', 'factura_pdf_path', 'TEXT');
 addColumnIfMissing('payments', 'invoice_email_sent', "INTEGER NOT NULL DEFAULT 0");
+addColumnIfMissing('payments', 'monto', 'REAL');
 
 module.exports = db;

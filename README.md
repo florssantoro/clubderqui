@@ -65,9 +65,15 @@ como haría cualquier persona real.
 - Un freno básico a fuerza bruta: después de muchos intentos de login
   fallidos seguidos para el mismo email, el servidor bloquea ese email por
   unos minutos, se use la contraseña correcta o no.
+- El pago de cuota con Mercado Pago, la emisión de factura electrónica AFIP y
+  el envío del comprobante por email: todo está conectado de verdad al código
+  real de Mercado Pago/AFIP/email — ver las secciones de abajo para activar
+  cada una con las credenciales reales del club. Mientras no estén esas
+  credenciales, cada pieza cae sola a un modo de prueba (pago simulado, recibo
+  sin validez fiscal, email guardado en una carpeta local) para que la demo
+  siga funcionando de punta a punta sin romperse.
 
-**Todavía es una simulación, a propósito:**
-- La factura AFIP real: ver más abajo "Facturación electrónica (AFIP)".
+**Todavía pendiente, a propósito:**
 - El sitio corre solo en esta computadora (`localhost`). Para que lo vea
   gente desde afuera hace falta subirlo a un hosting (ese es un paso
   posterior, cuando ya esté decidido qué va a tener el sitio final).
@@ -102,18 +108,61 @@ activarla hace falta:
 Sin `MP_ACCESS_TOKEN` configurado, el botón de pago sigue funcionando en modo
 simulado (como antes), y la pantalla lo aclara.
 
-## Facturación electrónica (AFIP)
+## Facturación electrónica (AFIP) y envío de comprobante por email
+
+Cuando un pago se aprueba (Mercado Pago real o el pago simulado), el sistema
+intenta emitir una **factura AFIP real** con CAE y código QR, genera un PDF y
+se lo manda por email al socio. Esto está conectado de verdad (`src/services/afip.js`,
+`src/services/receipt.js`, `src/services/mailer.js`), pero cada parte necesita
+sus propias credenciales reales del club para funcionar en serio:
+
+### AFIP (factura con CAE)
 
 Emitir una **factura** válida (no solo un comprobante interno) requiere que
 el club esté inscripto en AFIP para facturación electrónica, con su CUIT y un
-certificado digital dado de alta para el servicio de Facturación Electrónica
-(wsfev1) en la web de AFIP — es un trámite del club/contador, no algo que se
-resuelva solo con código. Ver `src/services/afip.js` para el detalle de qué
-variables de entorno hacen falta una vez que el club tenga ese certificado.
+certificado digital (`.crt` + `.key`) dado de alta para el servicio de
+Facturación Electrónica (wsfev1) en la web de AFIP — es un trámite del
+club/contador, no algo que se resuelva solo con código. Con ese certificado
+ya emitido, se activa con estas variables de entorno:
+
+```
+AFIP_CUIT=20123456789
+AFIP_CERT_PATH=/ruta/al/certificado.crt
+AFIP_KEY_PATH=/ruta/a/la/clave_privada.key
+AFIP_PUNTO_VENTA=1            # el punto de venta habilitado en AFIP para este servicio
+AFIP_TIPO_COMPROBANTE=11      # 11 = Factura C (lo habitual para un club exento); 6 = Factura B; 1 = Factura A
+AFIP_PRODUCTION=false         # true recién cuando el club ya probó en homologación y está listo para facturar en serio
+```
+
+Sin estas variables, el sistema no inventa una factura: genera en su lugar un
+**recibo de pago sin validez fiscal**, aclarado como tal en el propio PDF, para
+que el socio igual se quede con un comprobante de lo que pagó.
+
+### Email (envío del comprobante)
+
+```
+SMTP_HOST=smtp.ejemplo.com
+SMTP_PORT=587
+SMTP_USER=tesoreria@clubderqui.org.ar
+SMTP_PASS=la-contraseña-o-token-de-esa-cuenta
+SMTP_FROM=tesoreria@clubderqui.org.ar   # opcional, si no se define usa SMTP_USER
+SMTP_SECURE=false                       # true si el proveedor pide conexión SSL directa (suele ser el puerto 465)
+```
+
+Sin estas variables, el email no se pierde ni se inventa que se mandó: queda
+guardado como archivo en `data/outbox/` (con el PDF adjunto), para poder
+revisar el contenido exacto que se le mandaría al socio una vez que el club
+tenga una cuenta de correo real para esto.
+
+El panel de Administración, pestaña "Pagos", siempre muestra si cada pago
+generó factura (con su CAE) o recibo, y si el email se mandó de verdad o
+quedó pendiente de una cuenta real.
 
 ## Roles y qué puede hacer cada uno
 
-- **Socio**: ve su perfil, se inscribe a actividades, paga la cuota (simulado).
+- **Socio**: ve su perfil, se inscribe a actividades, paga la cuota (real con
+  Mercado Pago si está configurado, simulado si no) y recibe su comprobante
+  por email.
 - **Prensa / Community Manager**: además de lo anterior si también es socio,
   puede publicar y borrar noticias desde el panel de Administración. Pensado
   para que la persona que maneja Instagram pueda subir la misma noticia acá.

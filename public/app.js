@@ -449,13 +449,17 @@ async function loadAdminTab(tab) {
         <td>${escapeHtml(p.plan)}</td>
         <td>${escapeHtml(p.metodo)}</td>
         <td>${escapeHtml(p.status)}</td>
-      </tr>`).join('') || '<tr><td colspan="5" class="muted">Todavía no hay pagos registrados.</td></tr>';
+        <td>${p.monto != null ? '$' + Number(p.monto).toLocaleString('es-AR') : '—'}</td>
+        <td>${p.factura_cae ? `Factura ${escapeHtml(p.factura_numero || '')} (CAE ${escapeHtml(p.factura_cae)})` : 'Recibo (sin AFIP)'}</td>
+        <td>${p.invoice_email_sent ? 'Enviado' : 'No enviado aún'}</td>
+      </tr>`).join('') || '<tr><td colspan="8" class="muted">Todavía no hay pagos registrados.</td></tr>';
 
     document.getElementById('payments-export-btn').onclick = () => {
-      const header = 'fecha,socio,email,plan,medio,estado';
+      const header = 'fecha,socio,email,plan,medio,estado,monto,factura_numero,factura_cae,email_enviado';
       const csvEscape = (v) => `"${String(v).replace(/"/g, '""')}"`;
       const rows = payments.map(p => [
         p.created_at, `${p.nombre} ${p.apellido}`, p.email, p.plan, p.metodo, p.status,
+        p.monto ?? '', p.factura_numero ?? '', p.factura_cae ?? '', p.invoice_email_sent ? 'si' : 'no',
       ].map(csvEscape).join(','));
       const csv = [header, ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
