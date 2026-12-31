@@ -21,6 +21,7 @@
       <a href="#institucional" class="nav-link" data-hash="institucional">Institucional</a>
       <a href="#socios" class="nav-link" data-hash="socios">Socios</a>
       <a href="#deportes" class="nav-link" data-hash="deportes">Deportes</a>
+      <a href="#fixtures" class="nav-link" data-hash="fixtures">Fixtures</a>
       <a href="#noticias" class="nav-link" data-hash="noticias">Noticias</a>
       <a href="#eventos" class="nav-link" data-hash="eventos">Eventos</a>
       <a href="#multimedia" class="nav-link" data-hash="multimedia">Multimedia</a>
@@ -42,6 +43,7 @@
     <a href="#institucional" class="nav-link" data-hash="institucional">Institucional</a>
     <a href="#socios" class="nav-link" data-hash="socios">Socios</a>
     <a href="#deportes" class="nav-link" data-hash="deportes">Deportes</a>
+    <a href="#fixtures" class="nav-link" data-hash="fixtures">Fixtures</a>
     <a href="#noticias" class="nav-link" data-hash="noticias">Noticias</a>
     <a href="#eventos" class="nav-link" data-hash="eventos">Eventos</a>
     <a href="#multimedia" class="nav-link" data-hash="multimedia">Multimedia</a>
@@ -66,18 +68,13 @@
         </div>
       </div>
 
-      <div id="home-fixture-card" class="fixture-card hidden-el">
-        <div class="fixture-left">
-          <div>
-            <h3>Próximo partido</h3>
-            <span id="home-fixture-date" class="muted"></span>
-          </div>
-          <div>
-            <span id="home-fixture-sport" class="sport"></span>
-            <p id="home-fixture-match" class="match"></p>
-          </div>
-        </div>
-        <a href="#eventos" class="btn-outline-sm">Ver calendario completo →</a>
+      <div class="quick-links">
+        <a href="#institucional" class="quick-link-card"><span class="quick-link-icon">🏛️</span>Institucional</a>
+        <a href="#socios" class="quick-link-card"><span class="quick-link-icon">🪪</span>Socios</a>
+        <a href="#deportes" class="quick-link-card"><span class="quick-link-icon">🏀</span>Deportes</a>
+        <a href="#fixtures" class="quick-link-card"><span class="quick-link-icon">📅</span>Fixtures</a>
+        <a href="#noticias" class="quick-link-card"><span class="quick-link-icon">📰</span>Noticias</a>
+        <a href="#colegio" class="quick-link-card"><span class="quick-link-icon">🎓</span>Colegio</a>
       </div>
     </div>
 
@@ -283,6 +280,16 @@
     <div class="section">
       <h1 style="font-size:28px; font-weight:800; margin-bottom:28px;">Deportes y actividades</h1>
       <div id="activities-list" class="activities-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ FIXTURES ============ -->
+  <section id="view-fixtures" class="view">
+    <div class="section">
+      <h1 style="font-size:28px; font-weight:800; margin-bottom:8px;">Fixtures y resultados</h1>
+      <p class="page-sub">Próximos partidos y resultados de cada deporte. Filtrá por disciplina.</p>
+      <div id="fixtures-filter" class="sport-filter"></div>
+      <div id="fixtures-list" class="events-list"></div>
     </div>
   </section>
 

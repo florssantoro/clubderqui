@@ -118,18 +118,6 @@ async function renderHome() {
         </div>
       </div>`).join('') || '<p class="muted">Todavía no hay noticias cargadas.</p>';
   } catch (e) { newsWrap.innerHTML = '<p class="muted">No se pudieron cargar las noticias.</p>'; }
-
-  try {
-    const { fixtures } = await api('/fixtures');
-    const next = fixtures.find(f => !f.resultado) || fixtures[0];
-    const card = document.getElementById('home-fixture-card');
-    if (next) {
-      document.getElementById('home-fixture-date').textContent = formatDate(next.fecha) + ' · ' + next.hora;
-      document.getElementById('home-fixture-sport').textContent = next.deporte;
-      document.getElementById('home-fixture-match').textContent = `${next.rival} — Club Derqui`;
-      card.classList.remove('hidden-el');
-    }
-  } catch (e) { /* sin fixtures, no mostramos la tarjeta */ }
 }
 
 /* ---------- Noticias ---------- */
@@ -153,11 +141,8 @@ async function renderNoticias() {
 async function renderEventos() {
   const wrap = document.getElementById('events-list');
   try {
-    const [{ fixtures }, { events }] = await Promise.all([api('/fixtures'), api('/events')]);
-    const items = [
-      ...fixtures.map(f => ({ fecha: f.fecha, hora: f.hora, title: `${f.deporte}: ${f.rival} vs. Club Derqui`, lugar: f.lugar })),
-      ...events.map(e => ({ fecha: e.fecha, hora: e.hora, title: e.title, lugar: e.lugar })),
-    ].sort((a, b) => (a.fecha + (a.hora||'')).localeCompare(b.fecha + (b.hora||'')));
+    const { events } = await api('/events');
+    const items = events.slice().sort((a, b) => (a.fecha + (a.hora||'')).localeCompare(b.fecha + (b.hora||'')));
 
     wrap.innerHTML = items.map(it => {
       const d = new Date(it.fecha + 'T00:00:00');
@@ -169,6 +154,51 @@ async function renderEventos() {
       </div>`;
     }).join('') || '<p class="muted">Todavía no hay eventos cargados.</p>';
   } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar los eventos.</p>'; }
+}
+
+/* ---------- Fixtures (pestaña propia, fuera del Home) ---------- */
+let fixturesCache = [];
+let fixturesSportFilter = '';
+
+async function renderFixturesPage() {
+  const filterWrap = document.getElementById('fixtures-filter');
+  const wrap = document.getElementById('fixtures-list');
+  try {
+    const { fixtures } = await api('/fixtures');
+    fixturesCache = fixtures;
+
+    const deportes = [...new Set(fixtures.map(f => f.deporte))].sort();
+    filterWrap.innerHTML = ['', ...deportes].map(d => `
+      <button type="button" class="sport-pill ${fixturesSportFilter === d ? 'active' : ''}" data-sport="${escapeHtml(d)}">${d ? escapeHtml(d) : 'Todos'}</button>
+    `).join('');
+    filterWrap.querySelectorAll('.sport-pill').forEach(btn => {
+      btn.addEventListener('click', () => { fixturesSportFilter = btn.dataset.sport; renderFixturesList(); });
+    });
+
+    renderFixturesList();
+  } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar los fixtures.</p>'; }
+}
+
+function renderFixturesList() {
+  const wrap = document.getElementById('fixtures-list');
+  const items = fixturesCache
+    .filter(f => !fixturesSportFilter || f.deporte === fixturesSportFilter)
+    .slice()
+    .sort((a, b) => (a.fecha + (a.hora||'')).localeCompare(b.fecha + (b.hora||'')));
+
+  wrap.innerHTML = items.map(f => {
+    const d = new Date(f.fecha + 'T00:00:00');
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = d.toLocaleDateString('es-AR', { month: 'short' }).toUpperCase().replace('.', '');
+    return `<div class="event-row">
+      <div class="event-date"><div class="day">${day}</div><div class="month">${month}</div></div>
+      <div>
+        <p class="title">${escapeHtml(f.deporte)}: Club Derqui vs. ${escapeHtml(f.rival)}</p>
+        <span class="muted">${f.hora || ''}${f.lugar ? ' · ' + escapeHtml(f.lugar) : ''}</span>
+      </div>
+      ${f.resultado ? `<span class="fixture-result">${escapeHtml(f.resultado)}</span>` : '<span class="fixture-pending">A jugarse</span>'}
+    </div>`;
+  }).join('') || '<p class="muted">Todavía no hay fixtures cargados para esta disciplina.</p>';
 }
 
 /* ---------- Deportes / actividades ---------- */
@@ -610,7 +640,7 @@ function setColegioTab(tab) {
 }
 
 /* ---------- Router ---------- */
-const VALID_VIEWS = ['home','institucional','socios','deportes','noticias','eventos','multimedia','colegio','ingresar','perfil','pagar-cuota','admin'];
+const VALID_VIEWS = ['home','institucional','socios','deportes','fixtures','noticias','eventos','multimedia','colegio','ingresar','perfil','pagar-cuota','admin'];
 
 function showView(name) {
   if (!VALID_VIEWS.includes(name)) name = 'home';
@@ -624,6 +654,7 @@ function showView(name) {
 
   if (name === 'home') renderHome();
   if (name === 'deportes') renderActivities();
+  if (name === 'fixtures') renderFixturesPage();
   if (name === 'noticias') renderNoticias();
   if (name === 'eventos') renderEventos();
   if (name === 'perfil') renderPerfil();
@@ -893,7 +924,7 @@ document.getElementById('csv-import-btn').addEventListener('click', async functi
     const data = await api('/members/bulk-import', { method: 'POST', body: { members } });
     let html = `<p class="ok-text">Se cargaron ${data.created.length} socios nuevos.</p>`;
     if (data.created.length) {
-      html += '<ul style="font-size:12px; color:#4b5563; margin-top:6px;">' +
+      html += '<ul style="font-size:12px; color:#a7a3a8; margin-top:6px;">' +
         data.created.map(c => `<li>${escapeHtml(c.email)} — contraseña temporal: <strong>${escapeHtml(c.temp_password)}</strong></li>`).join('') +
         '</ul>';
     }
