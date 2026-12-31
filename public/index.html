@@ -445,6 +445,7 @@
           <button class="admin-tab-btn" data-tab="noticias" onclick="setAdminTab('noticias')">Noticias</button>
           <button class="admin-tab-btn" data-tab="fixtures" onclick="setAdminTab('fixtures')">Fixtures</button>
           <button class="admin-tab-btn" data-tab="eventos" onclick="setAdminTab('eventos')">Eventos</button>
+          <button class="admin-tab-btn" data-tab="actividades" onclick="setAdminTab('actividades')">Actividades / Horarios</button>
           <button class="admin-tab-btn" data-tab="socios" onclick="setAdminTab('socios')">Socios</button>
           <button class="admin-tab-btn" data-tab="pagos" onclick="setAdminTab('pagos')">Pagos</button>
         </div>
@@ -498,6 +499,21 @@
             </form>
           </div>
           <div class="table-wrap"><table class="data-table" id="admin-events-table"><thead><tr><th>Fecha</th><th>Título</th><th>Lugar</th><th></th></tr></thead><tbody></tbody></table></div>
+        </div>
+
+        <!-- actividades / horarios -->
+        <div id="admin-panel-actividades" class="admin-panel">
+          <div class="admin-card">
+            <h3 id="activity-form-title">Nueva actividad</h3>
+            <form id="form-admin-activity">
+              <input type="hidden" id="act-id" value="">
+              <div class="form-group"><label>Nombre</label><input id="act-nombre" type="text" required placeholder="Ej: Fútbol 11"></div>
+              <div class="form-group"><label>Horario / descripción</label><textarea id="act-descripcion" rows="2" placeholder="Ej: Entrenamientos martes y jueves 18:00hs"></textarea></div>
+              <button type="submit" id="act-submit-btn" class="btn-primary">Crear actividad</button>
+              <button type="button" id="act-cancel-btn" class="btn-secondary hidden-el" onclick="cancelActivityEdit()">Cancelar edición</button>
+            </form>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="admin-activities-table"><thead><tr><th>Nombre</th><th>Horario / descripción</th><th></th></tr></thead><tbody></tbody></table></div>
         </div>
 
         <!-- socios -->

@@ -201,7 +201,7 @@ async function renderAdmin() {
 
   document.getElementById('admin-current-role').textContent = currentUser.role === 'superadmin' ? 'Superadmin' : 'Prensa / Community Manager';
 
-  const superOnlyTabs = ['fixtures', 'eventos', 'socios', 'pagos'];
+  const superOnlyTabs = ['fixtures', 'eventos', 'actividades', 'socios', 'pagos'];
   document.querySelectorAll('.admin-tab-btn').forEach(b => {
     const restricted = superOnlyTabs.includes(b.dataset.tab) && currentUser.role !== 'superadmin';
     b.classList.toggle('hidden-el', restricted);
@@ -245,6 +245,22 @@ async function loadAdminTab(tab) {
         <td><button class="btn-danger" onclick="deleteEvent(${e.id})">Borrar</button></td>
       </tr>`).join('');
   }
+  if (tab === 'actividades') {
+    const { activities } = await api('/activities');
+    const tbody = document.querySelector('#admin-activities-table tbody');
+    tbody.innerHTML = activities.map(a => `
+      <tr>
+        <td>${escapeHtml(a.nombre)}</td>
+        <td>${escapeHtml(a.descripcion || '')}</td>
+        <td>
+          <button class="btn-secondary js-edit-activity" data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}" data-descripcion="${escapeHtml(a.descripcion || '')}">Editar</button>
+          <button class="btn-danger" onclick="deleteActivity(${a.id})">Borrar</button>
+        </td>
+      </tr>`).join('');
+    tbody.querySelectorAll('.js-edit-activity').forEach(btn => {
+      btn.addEventListener('click', () => startActivityEdit(btn.dataset.id, btn.dataset.nombre, btn.dataset.descripcion));
+    });
+  }
   if (tab === 'socios') {
     const { members } = await api('/members');
     const tbody = document.querySelector('#admin-members-table tbody');
@@ -274,6 +290,24 @@ async function loadAdminTab(tab) {
 async function deleteNews(id) { await api(`/news/${id}`, { method: 'DELETE' }); loadAdminTab('noticias'); }
 async function deleteFixture(id) { await api(`/fixtures/${id}`, { method: 'DELETE' }); loadAdminTab('fixtures'); }
 async function deleteEvent(id) { await api(`/events/${id}`, { method: 'DELETE' }); loadAdminTab('eventos'); }
+async function deleteActivity(id) { await api(`/activities/${id}`, { method: 'DELETE' }); loadAdminTab('actividades'); }
+
+function startActivityEdit(id, nombre, descripcion) {
+  document.getElementById('act-id').value = id;
+  document.getElementById('act-nombre').value = nombre;
+  document.getElementById('act-descripcion').value = descripcion;
+  document.getElementById('activity-form-title').textContent = 'Editar actividad';
+  document.getElementById('act-submit-btn').textContent = 'Guardar cambios';
+  document.getElementById('act-cancel-btn').classList.remove('hidden-el');
+}
+
+function cancelActivityEdit() {
+  document.getElementById('form-admin-activity').reset();
+  document.getElementById('act-id').value = '';
+  document.getElementById('activity-form-title').textContent = 'Nueva actividad';
+  document.getElementById('act-submit-btn').textContent = 'Crear actividad';
+  document.getElementById('act-cancel-btn').classList.add('hidden-el');
+}
 
 /* ---------- Colegio (tabs estáticas) ---------- */
 function setColegioTab(tab) {
@@ -461,6 +495,22 @@ document.getElementById('form-admin-member').addEventListener('submit', async fu
     msg.textContent = e2.message;
     msg.classList.remove('hidden-el');
   }
+});
+
+document.getElementById('form-admin-activity').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const id = document.getElementById('act-id').value;
+  const body = {
+    nombre: document.getElementById('act-nombre').value.trim(),
+    descripcion: document.getElementById('act-descripcion').value.trim(),
+  };
+  if (id) {
+    await api(`/activities/${id}`, { method: 'PUT', body });
+  } else {
+    await api('/activities', { method: 'POST', body });
+  }
+  cancelActivityEdit();
+  loadAdminTab('actividades');
 });
 
 document.getElementById('burger-btn').addEventListener('click', function () {
