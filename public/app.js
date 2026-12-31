@@ -2,6 +2,11 @@ let currentUser = null;
 let activitiesCache = [];
 let membersCache = [];
 
+const ICONS = {
+  clock: '<svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  phone: '<svg class="meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h3.3l1.4 4-2 1.6a12 12 0 0 0 6.2 6.2l1.6-2 4 1.4V19a2 2 0 0 1-2.2 2A16 16 0 0 1 3 6.7 2 2 0 0 1 5 4.5Z"/></svg>',
+};
+
 function renderMembersTable(members) {
   const tbody = document.querySelector('#admin-members-table tbody');
   tbody.innerHTML = members.map(m => `
@@ -212,8 +217,8 @@ async function renderActivities() {
         ${a.imagen_url ? `<img src="${escapeHtml(a.imagen_url)}" alt="${escapeHtml(a.nombre)}" class="activity-card-img">` : ''}
         <h3>${escapeHtml(a.nombre)}</h3>
         <p>${escapeHtml(a.descripcion || '')}</p>
-        ${a.horario ? `<p class="muted" style="font-size:13px;">🕐 ${escapeHtml(a.horario)}</p>` : ''}
-        ${a.telefono_contacto ? `<p class="muted" style="font-size:13px;">📞 ${escapeHtml(a.telefono_contacto)}</p>` : ''}
+        ${a.horario ? `<p class="muted meta-line">${ICONS.clock} ${escapeHtml(a.horario)}</p>` : ''}
+        ${a.telefono_contacto ? `<p class="muted meta-line">${ICONS.phone} ${escapeHtml(a.telefono_contacto)}</p>` : ''}
         <span class="muted" style="display:block; margin:6px 0 10px; font-size:13px;">${a.inscriptos_count} inscripto${a.inscriptos_count === 1 ? '' : 's'}</span>
         <div class="activity-staff-mini" id="activity-staff-mini-${a.id}"></div>
         ${a.enrolled
@@ -1059,6 +1064,29 @@ document.getElementById('burger-btn').addEventListener('click', function () {
   const nowHidden = nav.classList.toggle('hidden');
   this.setAttribute('aria-expanded', String(!nowHidden));
 });
+
+/* ---------- Tema claro / oscuro ---------- */
+function applyTheme(theme) {
+  if (theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  const isLight = theme === 'light';
+  document.getElementById('theme-toggle').setAttribute('aria-label', isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
+  document.getElementById('theme-toggle-mobile').querySelector('.theme-toggle-label').textContent = isLight ? 'Modo oscuro' : 'Modo claro';
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  const next = current === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem('clubderqui-theme', next); } catch (e) { /* ignorar si no hay localStorage */ }
+  applyTheme(next);
+}
+
+document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+document.getElementById('theme-toggle-mobile').addEventListener('click', toggleTheme);
+applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
 
 window.addEventListener('hashchange', route);
 window.addEventListener('DOMContentLoaded', async function () {
