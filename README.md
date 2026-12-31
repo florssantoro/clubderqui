@@ -67,13 +67,49 @@ como haría cualquier persona real.
   unos minutos, se use la contraseña correcta o no.
 
 **Todavía es una simulación, a propósito:**
-- El pago de la cuota: queda registrado en la base (tabla de pagos) y marca
-  la cuota como activa, pero no pasa por ningún medio de pago real todavía.
-  Conectarlo a Mercado Pago (Checkout Pro) es un paso aparte que necesita que
-  tesorería dé de alta una cuenta del club.
+- La factura AFIP real: ver más abajo "Facturación electrónica (AFIP)".
 - El sitio corre solo en esta computadora (`localhost`). Para que lo vea
   gente desde afuera hace falta subirlo a un hosting (ese es un paso
   posterior, cuando ya esté decidido qué va a tener el sitio final).
+
+## Activar Mercado Pago real (Checkout Pro)
+
+El pago de cuota ya tiene la integración real hecha (crea una preferencia de
+pago, redirige al checkout de Mercado Pago y confirma el pago consultando a
+Mercado Pago directamente, nunca confiando en lo que diga el navegador). Para
+activarla hace falta:
+
+1. Que el club tenga una cuenta de Mercado Pago (la de tesorería, o la que
+   use para cobrar). Desde esa cuenta, en
+   [Tus integraciones](https://www.mercadopago.com.ar/developers/panel) se
+   obtiene el **Access Token** (usar primero el de prueba, que empieza con
+   `TEST-`, antes que el de producción).
+2. Definir ese token como variable de entorno al arrancar el servidor:
+   ```
+   MP_ACCESS_TOKEN=TEST-xxxxxxxx npm start
+   ```
+3. Opcional: definir el monto real de la cuota (si no se definen, se usan
+   valores de ejemplo marcados como "a confirmar por tesorería" en la
+   pantalla de pago, porque el sitio actual del club no publica ningún
+   arancel):
+   ```
+   MP_PRECIO_INDIVIDUAL=5000 MP_PRECIO_FAMILIAR=9000 MP_ACCESS_TOKEN=TEST-xxxxxxxx npm start
+   ```
+4. Si el sitio ya tiene un dominio público (no solo `localhost`), definir
+   también `PUBLIC_BASE_URL=https://clubderqui.org.ar` para que Mercado Pago
+   sepa a dónde devolver al socio y a dónde avisar que el pago se acreditó.
+
+Sin `MP_ACCESS_TOKEN` configurado, el botón de pago sigue funcionando en modo
+simulado (como antes), y la pantalla lo aclara.
+
+## Facturación electrónica (AFIP)
+
+Emitir una **factura** válida (no solo un comprobante interno) requiere que
+el club esté inscripto en AFIP para facturación electrónica, con su CUIT y un
+certificado digital dado de alta para el servicio de Facturación Electrónica
+(wsfev1) en la web de AFIP — es un trámite del club/contador, no algo que se
+resuelva solo con código. Ver `src/services/afip.js` para el detalle de qué
+variables de entorno hacen falta una vez que el club tenga ese certificado.
 
 ## Roles y qué puede hacer cada uno
 

@@ -1,6 +1,8 @@
 const express = require('express');
 const db = require('../db');
 const { requireLogin, requireRole } = require('../middleware/auth');
+const mp = require('../services/mercadopago');
+const { emitirFacturaYEnviar } = require('../services/invoicing');
 
 const router = express.Router();
 
@@ -25,6 +27,92 @@ router.post('/simulate', requireLogin, (req, res) => {
   db.prepare(`UPDATE users SET cuota_status = 'activo' WHERE id = ?`).run(req.user.id);
 
   res.json({ ok: true });
+});
+
+router.get('/mp/config', (req, res) => {
+  res.json({
+    configured: mp.isConfigured(),
+    precios: mp.PRECIOS,
+    precios_confirmados: mp.PRECIOS_CONFIRMADOS,
+  });
+});
+
+router.post('/mp/create-preference', requireLogin, async (req, res) => {
+  if (!mp.isConfigured()) {
+    return res.status(503).json({ error: 'Mercado Pago no está configurado en este servidor todavía.' });
+  }
+  const { plan } = req.body || {};
+  if (!PLANES_VALIDOS.includes(plan)) {
+    return res.status(400).json({ error: 'Plan inválido.' });
+  }
+  const unitPrice = mp.PRECIOS[plan];
+  const info = db.prepare(`
+    INSERT INTO payments (user_id, plan, metodo, status) VALUES (?, ?, 'mercadopago', 'mp_pendiente')
+  `).run(req.user.id, plan);
+  const paymentRowId = info.lastInsertRowid;
+
+  try {
+    const pref = await mp.createPreference({
+      title: `Cuota de socio (${plan}) — Club Presidente Derqui`,
+      unitPrice,
+      externalReference: paymentRowId,
+      payerEmail: req.user.email,
+    });
+    db.prepare('UPDATE payments SET mp_preference_id = ? WHERE id = ?').run(pref.id, paymentRowId);
+    res.json({ init_point: pref.init_point, sandbox_init_point: pref.sandbox_init_point });
+  } catch (e) {
+    db.prepare("UPDATE payments SET status = 'mp_error' WHERE id = ?").run(paymentRowId);
+    res.status(502).json({ error: e.message });
+  }
+});
+
+async function confirmMpPaymentById(mpPaymentId) {
+  const mpPayment = await mp.getPayment(mpPaymentId);
+  const paymentRowId = Number(mpPayment.external_reference);
+  const row = db.prepare('SELECT * FROM payments WHERE id = ?').get(paymentRowId);
+  if (!row) return null;
+
+  if (mpPayment.status === 'approved') {
+    db.prepare("UPDATE payments SET status = 'mp_aprobado', mp_payment_id = ? WHERE id = ?").run(String(mpPayment.id), row.id);
+    db.prepare("UPDATE users SET cuota_status = 'activo' WHERE id = ?").run(row.user_id);
+    const updated = db.prepare('SELECT * FROM payments WHERE id = ?').get(row.id);
+    emitirFacturaYEnviar(updated).catch(() => { /* la emisión de factura no debe romper la confirmación del pago */ });
+    return updated;
+  }
+  const estado = `mp_${mpPayment.status}`;
+  db.prepare('UPDATE payments SET status = ?, mp_payment_id = ? WHERE id = ?').run(estado, String(mpPayment.id), row.id);
+  return db.prepare('SELECT * FROM payments WHERE id = ?').get(row.id);
+}
+
+// El socio vuelve del checkout de Mercado Pago con ?payment_id=...&status=... en la URL.
+// Confirmamos acá mismo (verificando contra la API de Mercado Pago, nunca confiando en
+// el query string) en vez de depender solo del webhook, que necesita una URL pública
+// y no llega si el club todavía corre esto en localhost.
+router.post('/mp/confirm', requireLogin, async (req, res) => {
+  const { payment_id } = req.body || {};
+  if (!payment_id) return res.status(400).json({ error: 'Falta payment_id.' });
+  try {
+    const updated = await confirmMpPaymentById(payment_id);
+    if (!updated || updated.user_id !== req.user.id) {
+      return res.status(404).json({ error: 'Pago no encontrado.' });
+    }
+    res.json({ payment: updated });
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
+});
+
+router.post('/mp/webhook', async (req, res) => {
+  try {
+    const paymentId = req.query['data.id'] || (req.body && req.body.data && req.body.data.id);
+    const topic = req.query.type || req.body.type;
+    if (topic === 'payment' && paymentId) {
+      await confirmMpPaymentById(paymentId);
+    }
+  } catch (e) {
+    // Mercado Pago reintenta webhooks fallidos; no hace falta loggear más acá.
+  }
+  res.sendStatus(200);
 });
 
 router.get('/', requireRole('superadmin'), (req, res) => {

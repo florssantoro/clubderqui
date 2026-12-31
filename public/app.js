@@ -260,13 +260,63 @@ async function renderPerfil() {
 }
 
 /* ---------- Pagar cuota ---------- */
-function renderPagarCuota() {
+let mpConfig = { configured: false, precios: {}, precios_confirmados: false };
+
+async function renderPagarCuota() {
   const out = document.getElementById('pagar-logged-out');
   const formWrap = document.getElementById('pagar-form-wrap');
   const success = document.getElementById('pagar-success');
+  const confirming = document.getElementById('pagar-confirming');
   success.classList.add('hidden-el');
+  confirming.classList.add('hidden-el');
   if (!currentUser) { out.classList.remove('hidden-el'); formWrap.classList.add('hidden-el'); return; }
   out.classList.add('hidden-el'); formWrap.classList.remove('hidden-el');
+
+  try {
+    mpConfig = await api('/payments/mp/config');
+  } catch (e) { /* si falla, se asume no configurado y sigue andando el modo simulado */ }
+
+  const noteBox = document.getElementById('pagar-note-box');
+  noteBox.textContent = mpConfig.configured
+    ? 'Mercado Pago está conectado: al elegir ese medio, te vamos a redirigir al checkout real.'
+    : 'Mercado Pago todavía no está conectado en este servidor: esto queda registrado como una simulación, visible para el administrador.';
+  updatePagarMontoYBoton();
+
+  // Volvemos de un checkout real de Mercado Pago (la URL trae payment_id y status).
+  const params = new URLSearchParams(location.search);
+  const paymentId = params.get('payment_id') || params.get('collection_id');
+  if (paymentId) {
+    formWrap.classList.add('hidden-el');
+    confirming.classList.remove('hidden-el');
+    try {
+      const { payment } = await api('/payments/mp/confirm', { method: 'POST', body: { payment_id: paymentId } });
+      confirming.classList.add('hidden-el');
+      if (payment.status === 'mp_aprobado') {
+        document.getElementById('pagar-success-title').textContent = '¡Pago aprobado por Mercado Pago!';
+        success.classList.remove('hidden-el');
+        currentUser.cuota_status = 'activo';
+      } else {
+        formWrap.classList.remove('hidden-el');
+        alert('Mercado Pago informó que el pago no fue aprobado (estado: ' + payment.status + ').');
+      }
+    } catch (e) {
+      confirming.classList.add('hidden-el');
+      formWrap.classList.remove('hidden-el');
+      alert('No pudimos confirmar el pago: ' + e.message);
+    }
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+}
+
+function updatePagarMontoYBoton() {
+  const plan = document.querySelector('#form-pago input[name=plan]:checked').value;
+  const metodo = document.querySelector('#form-pago input[name=metodo]:checked').value;
+  const monto = mpConfig.precios[plan];
+  document.getElementById('pagar-monto').innerHTML = monto
+    ? `Monto: <strong>$${monto.toLocaleString('es-AR')}</strong>${mpConfig.precios_confirmados ? '' : ' <span class="muted">(a confirmar por tesorería)</span>'}`
+    : 'Monto: <strong>a definir por tesorería</strong>';
+  const btn = document.getElementById('pagar-submit-btn');
+  btn.textContent = (metodo === 'mercadopago' && mpConfig.configured) ? 'Pagar con Mercado Pago' : 'Confirmar pago (simulado)';
 }
 
 /* ---------- Admin ---------- */
@@ -655,24 +705,35 @@ document.getElementById('form-register').addEventListener('submit', async functi
   }
 });
 
+document.querySelectorAll('#form-pago input[name=plan], #form-pago input[name=metodo]').forEach(input => {
+  input.addEventListener('change', updatePagarMontoYBoton);
+});
+
 document.getElementById('form-pago').addEventListener('submit', async function (e) {
   e.preventDefault();
   const btn = document.getElementById('pagar-submit-btn');
   const plan = document.querySelector('input[name=plan]:checked').value;
   const metodo = document.querySelector('input[name=metodo]:checked').value;
+  const originalLabel = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Procesando...';
   try {
+    if (metodo === 'mercadopago' && mpConfig.configured) {
+      const { init_point } = await api('/payments/mp/create-preference', { method: 'POST', body: { plan } });
+      location.href = init_point;
+      return;
+    }
     await api('/payments/simulate', { method: 'POST', body: { plan, metodo } });
     const data = await api('/auth/me');
     currentUser = data.user;
+    document.getElementById('pagar-success-title').textContent = '¡Pago simulado con éxito!';
     document.getElementById('pagar-form-wrap').classList.add('hidden-el');
     document.getElementById('pagar-success').classList.remove('hidden-el');
   } catch (e2) {
     alert(e2.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Confirmar pago (simulado)';
+    btn.textContent = originalLabel;
   }
 });
 

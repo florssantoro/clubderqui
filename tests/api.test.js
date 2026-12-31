@@ -230,6 +230,53 @@ test('inscripción y baja a una actividad', async () => {
   assert.equal(list.body.activities.find(a => a.id === actId).enrolled, false);
 });
 
+test('Mercado Pago: sin MP_ACCESS_TOKEN, la app lo informa y no permite crear preferencia', async () => {
+  const socio = makeClient();
+  await socio.post('/api/auth/register', { nombre: 'Pag', apellido: 'Ador', email: 'mptest1@test.com', password: 'clave1234' });
+
+  const config = await socio.get('/api/payments/mp/config');
+  assert.equal(config.body.configured, false);
+
+  const pref = await socio.post('/api/payments/mp/create-preference', { plan: 'individual' });
+  assert.equal(pref.status, 503);
+});
+
+test('Mercado Pago: con token configurado, crea preferencia y el webhook confirma el pago (fetch simulado)', async () => {
+  const socio = makeClient();
+  await socio.post('/api/auth/register', { nombre: 'Pag', apellido: 'Ador2', email: 'mptest2@test.com', password: 'clave1234' });
+
+  process.env.MP_ACCESS_TOKEN = 'TEST-fake-token';
+  const originalFetch = global.fetch;
+  let lastPreferenceBody = null;
+  global.fetch = async (url, opts) => {
+    if (String(url).includes('/checkout/preferences')) {
+      lastPreferenceBody = JSON.parse(opts.body);
+      return { ok: true, json: async () => ({ id: 'pref-123', init_point: 'https://mp.example/checkout/pref-123' }) };
+    }
+    if (String(url).includes('/v1/payments/')) {
+      return { ok: true, json: async () => ({ id: 'mp-pay-999', status: 'approved', external_reference: lastPreferenceBody.external_reference }) };
+    }
+    return originalFetch(url, opts);
+  };
+
+  try {
+    const pref = await socio.post('/api/payments/mp/create-preference', { plan: 'individual' });
+    assert.equal(pref.status, 200);
+    assert.equal(pref.body.init_point, 'https://mp.example/checkout/pref-123');
+    assert.equal(lastPreferenceBody.external_reference, String(lastPreferenceBody.external_reference));
+
+    const confirmed = await socio.post('/api/payments/mp/confirm', { payment_id: 'mp-pay-999' });
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.body.payment.status, 'mp_aprobado');
+
+    const me = await socio.get('/api/auth/me');
+    assert.equal(me.body.user.cuota_status, 'activo');
+  } finally {
+    global.fetch = originalFetch;
+    delete process.env.MP_ACCESS_TOKEN;
+  }
+});
+
 test('staff por actividad: alta, listado público y permisos', async () => {
   const admin = await makeSuperadmin('super5@test.com');
   const act = await admin.post('/api/activities', {

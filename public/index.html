@@ -408,9 +408,7 @@
 
       <div id="pagar-form-wrap" class="hidden-el">
         <h1 style="font-size:24px; font-weight:800; margin-bottom:24px;">Pagar cuota</h1>
-        <div class="note-box">
-          Esto es una <strong>simulación</strong>, pero queda registrada en la base de datos (tabla de pagos), visible para el administrador del club. En producción, este botón abriría Mercado Pago Checkout Pro.
-        </div>
+        <div class="note-box" id="pagar-note-box">Cargando...</div>
         <form id="form-pago">
           <div class="form-group">
             <label>Plan</label>
@@ -426,14 +424,19 @@
               <label class="radio-option"><input type="radio" name="metodo" value="transferencia">Transferencia</label>
             </div>
           </div>
-          <p style="font-size:14px; color:var(--gray); margin:20px 0;">Monto: <strong>[a definir por tesorería]</strong></p>
-          <button type="submit" id="pagar-submit-btn" class="btn-primary btn-full" style="padding:15px;">Confirmar pago (simulado)</button>
+          <p style="font-size:14px; color:var(--gray); margin:20px 0;" id="pagar-monto">Monto: <strong>...</strong></p>
+          <button type="submit" id="pagar-submit-btn" class="btn-primary btn-full" style="padding:15px;">Continuar</button>
         </form>
+      </div>
+
+      <div id="pagar-confirming" class="success-box hidden-el">
+        <h2 style="font-size:20px; font-weight:800; margin-bottom:10px;">Confirmando tu pago...</h2>
+        <p style="color:var(--gray); font-size:14px;">Estamos verificando el pago con Mercado Pago.</p>
       </div>
 
       <div id="pagar-success" class="success-box hidden-el">
         <div class="success-icon">✓</div>
-        <h2 style="font-size:20px; font-weight:800; margin-bottom:10px;">¡Pago simulado con éxito!</h2>
+        <h2 id="pagar-success-title" style="font-size:20px; font-weight:800; margin-bottom:10px;">¡Pago exitoso!</h2>
         <p style="color:var(--gray); font-size:14px; margin-bottom:24px;">Tu cuota ahora figura como activa en la base de datos.</p>
         <a href="#perfil" class="btn-primary">Volver a mi perfil</a>
       </div>
