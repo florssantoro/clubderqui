@@ -39,23 +39,46 @@ function run() {
     userIds[u.email] = info.lastInsertRowid;
   }
 
-  const insertActivity = db.prepare(`INSERT INTO activities (slug, nombre, descripcion) VALUES (?, ?, ?)`);
+  // Horarios, teléfono de contacto e imágenes: tomados literalmente del sitio real
+  // (clubderqui.org.ar) en la auditoría de contenido. Donde el sitio no tenía el dato
+  // cargado (ninguna invención), se deja vacío para que el superadmin lo complete.
+  const ATENCION_SOCIO_TEL = '0230-4483934 / 011 6737 8431 (Lun. a Vie. de 17 a 20:30 hs.)';
+  const insertActivity = db.prepare(`
+    INSERT INTO activities (slug, nombre, descripcion, horario, telefono_contacto, imagen_url)
+    VALUES (@slug, @nombre, @descripcion, @horario, @telefono_contacto, @imagen_url)
+  `);
   const activities = [
-    ['basquet-femenino', 'Básquet Femenino', 'Torneo interno, entrenamientos martes y jueves.'],
-    ['futbol-11', 'Fútbol 11', 'Categorías infantiles y mayores, entrenamientos martes y jueves.'],
-    ['basquet-masculino', 'Básquet Masculino', 'Liga Federal, entrenamientos lunes, miércoles y viernes.'],
-    ['baby-futbol', 'Baby Fútbol', 'Categorías iniciales, entrenamientos sábados.'],
-    ['voley-femenino', 'Vóley Femenino', 'Clases abiertas para todas las edades, sábados por la mañana.'],
-    ['taekwondo', 'Taekwondo', 'Clases para todas las edades, consultar días en secretaría.'],
-    ['voley-masculino', 'Vóley Masculino', 'Entrenamientos y torneo interno, días a confirmar.'],
-    ['newcom', 'Newcom', 'Actividad recreativa, consultar días en secretaría.'],
-    ['bochas', 'Bochas', 'Actividad social y recreativa para todas las edades.'],
+    { slug: 'basquet-femenino', nombre: 'Básquet Femenino', descripcion: 'Primera división y divisiones inferiores, AFMB.',
+      horario: 'Martes y Jueves 17:30 a 22:00 hs.', telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/09/WhatsApp-Image-2022-09-28-at-20.23.42.jpeg' },
+    { slug: 'futbol-11', nombre: 'Fútbol 11', descripcion: '', horario: '', telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/07/futbol-featured.jpg' },
+    { slug: 'basquet-masculino', nombre: 'Básquet Masculino', descripcion: 'Liga Federal, tercer escalón de la Liga Nacional.',
+      horario: 'Lunes y Miércoles 18:00 a 20:00 hs.', telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/09/WhatsApp-Image-2022-09-28-at-20.27.40.jpeg' },
+    { slug: 'baby-futbol', nombre: 'Baby Fútbol', descripcion: '', horario: '', telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/09/301699229_494516072684440_3846132374846917089_n.jpg' },
+    { slug: 'voley-femenino', nombre: 'Vóley Femenino', descripcion: '', horario: 'Lunes y Miércoles 18:00 a 20:00 hs.',
+      telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/09/WhatsApp-Image-2022-09-28-at-20.59.33-e1664488927520.jpeg' },
+    { slug: 'taekwondo', nombre: 'Taekwondo', descripcion: '', horario: 'Miércoles 19:30 a 22:30 hs.',
+      telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/09/WhatsApp-Image-2022-09-28-at-20.59.33-1.jpeg' },
+    { slug: 'voley-masculino', nombre: 'Vóley Masculino', descripcion: '', horario: '', telefono_contacto: ATENCION_SOCIO_TEL,
+      imagen_url: 'https://clubderqui.org.ar/wp-content/uploads/2022/09/296908101_5538189116201691_4796460925418054142_n-1.jpg' },
+    { slug: 'newcom', nombre: 'Newcom', descripcion: '', horario: '', telefono_contacto: ATENCION_SOCIO_TEL, imagen_url: '' },
+    { slug: 'bochas', nombre: 'Bochas', descripcion: '', horario: '', telefono_contacto: ATENCION_SOCIO_TEL, imagen_url: '' },
   ];
   const activityIds = {};
-  for (const [slug, nombre, descripcion] of activities) {
-    const info = insertActivity.run(slug, nombre, descripcion);
-    activityIds[slug] = info.lastInsertRowid;
+  for (const a of activities) {
+    const info = insertActivity.run(a);
+    activityIds[a.slug] = info.lastInsertRowid;
   }
+
+  // Único DT/staff de deporte confirmado por el sitio real (mencionado en la noticia
+  // "La Liga Federal puso primera"): el resto queda para que el superadmin lo cargue.
+  db.prepare(`INSERT INTO activity_staff (activity_id, nombre, cargo) VALUES (?, ?, ?)`)
+    .run(activityIds['basquet-masculino'], 'Federico Martinez', 'DT');
 
   const enroll = db.prepare(`INSERT INTO enrollments (user_id, activity_id) VALUES (?, ?)`);
   enroll.run(userIds['socio1@ejemplo.com'], activityIds['futbol-11']);

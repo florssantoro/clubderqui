@@ -118,6 +118,10 @@ nav.desktop-nav { display: none; align-items: center; gap: 22px; }
 .activity-card { border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
 .activity-card h3 { font-size: 17px; font-weight: 700; }
 .activity-card p { font-size: 14px; color: #4b5563; margin-top: 6px; }
+.activity-card-img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; }
+.activity-staff-mini { margin-bottom: 10px; }
+.staff-mini-item { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.staff-mini-item img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .btn-enroll { margin-top: 16px; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; background: var(--accent); color: #fff; }
 .btn-enroll.enrolled { background: #d1fae5; color: #047857; }
 

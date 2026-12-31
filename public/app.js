@@ -179,14 +179,33 @@ async function renderActivities() {
     activitiesCache = activities;
     wrap.innerHTML = activities.map(a => `
       <div class="activity-card">
+        ${a.imagen_url ? `<img src="${escapeHtml(a.imagen_url)}" alt="${escapeHtml(a.nombre)}" class="activity-card-img">` : ''}
         <h3>${escapeHtml(a.nombre)}</h3>
         <p>${escapeHtml(a.descripcion || '')}</p>
-        <span class="muted" style="display:block; margin-bottom:10px; font-size:13px;">${a.inscriptos_count} inscripto${a.inscriptos_count === 1 ? '' : 's'}</span>
+        ${a.horario ? `<p class="muted" style="font-size:13px;">🕐 ${escapeHtml(a.horario)}</p>` : ''}
+        ${a.telefono_contacto ? `<p class="muted" style="font-size:13px;">📞 ${escapeHtml(a.telefono_contacto)}</p>` : ''}
+        <span class="muted" style="display:block; margin:6px 0 10px; font-size:13px;">${a.inscriptos_count} inscripto${a.inscriptos_count === 1 ? '' : 's'}</span>
+        <div class="activity-staff-mini" id="activity-staff-mini-${a.id}"></div>
         ${a.enrolled
           ? `<button onclick="unenroll(${a.id})" class="btn-secondary">Dar de baja</button>`
           : `<button onclick="enroll(${a.id})" class="btn-enroll">Inscribirme</button>`}
       </div>`).join('');
+    activities.forEach(loadActivityStaffMini);
   } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar las actividades.</p>'; }
+}
+
+async function loadActivityStaffMini(activity) {
+  const box = document.getElementById(`activity-staff-mini-${activity.id}`);
+  if (!box) return;
+  try {
+    const { staff } = await api(`/activities/${activity.id}/staff`);
+    if (!staff.length) return;
+    box.innerHTML = `<p class="muted" style="font-size:12px; margin-bottom:6px;">Staff</p>` + staff.map(s => `
+      <div class="staff-mini-item">
+        ${s.foto_url ? `<img src="${escapeHtml(s.foto_url)}" alt="${escapeHtml(s.nombre)}">` : `<span class="avatar-sm">${escapeHtml((s.nombre[0]||'').toUpperCase())}</span>`}
+        <span>${escapeHtml(s.nombre)}${s.cargo ? ` — ${escapeHtml(s.cargo)}` : ''}</span>
+      </div>`).join('');
+  } catch (e) { /* silencioso: no bloquea la tarjeta de la actividad */ }
 }
 
 async function enroll(activityId) {
@@ -334,20 +353,27 @@ async function loadAdminTab(tab) {
     tbody.innerHTML = activities.map(a => `
       <tr>
         <td>${escapeHtml(a.nombre)}</td>
-        <td>${escapeHtml(a.descripcion || '')}</td>
+        <td>${escapeHtml(a.horario || '')}</td>
         <td><button class="btn-secondary js-view-roster" data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}">${a.inscriptos_count} ver</button></td>
         <td>
-          <button class="btn-secondary js-edit-activity" data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}" data-descripcion="${escapeHtml(a.descripcion || '')}">Editar</button>
+          <button class="btn-secondary js-edit-activity"
+            data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}" data-descripcion="${escapeHtml(a.descripcion || '')}"
+            data-horario="${escapeHtml(a.horario || '')}" data-telefono="${escapeHtml(a.telefono_contacto || '')}" data-imagen="${escapeHtml(a.imagen_url || '')}">Editar</button>
+          <button class="btn-secondary js-view-staff" data-id="${a.id}" data-nombre="${escapeHtml(a.nombre)}">Staff</button>
           <button class="btn-danger" onclick="deleteActivity(${a.id})">Borrar</button>
         </td>
       </tr>`).join('');
     tbody.querySelectorAll('.js-edit-activity').forEach(btn => {
-      btn.addEventListener('click', () => startActivityEdit(btn.dataset.id, btn.dataset.nombre, btn.dataset.descripcion));
+      btn.addEventListener('click', () => startActivityEdit(btn.dataset));
     });
     tbody.querySelectorAll('.js-view-roster').forEach(btn => {
       btn.addEventListener('click', () => showActivityRoster(btn.dataset.id, btn.dataset.nombre));
     });
+    tbody.querySelectorAll('.js-view-staff').forEach(btn => {
+      btn.addEventListener('click', () => showActivityStaff(btn.dataset.id, btn.dataset.nombre));
+    });
     document.getElementById('activity-roster').classList.add('hidden-el');
+    document.getElementById('activity-staff-box').classList.add('hidden-el');
   }
   if (tab === 'socios') {
     const { members } = await api('/members');
@@ -416,10 +442,13 @@ async function deleteActivity(id) {
   loadAdminTab('actividades');
 }
 
-function startActivityEdit(id, nombre, descripcion) {
-  document.getElementById('act-id').value = id;
-  document.getElementById('act-nombre').value = nombre;
-  document.getElementById('act-descripcion').value = descripcion;
+function startActivityEdit(data) {
+  document.getElementById('act-id').value = data.id;
+  document.getElementById('act-nombre').value = data.nombre;
+  document.getElementById('act-descripcion').value = data.descripcion;
+  document.getElementById('act-horario').value = data.horario || '';
+  document.getElementById('act-telefono').value = data.telefono || '';
+  document.getElementById('act-imagen').value = data.imagen || '';
   document.getElementById('activity-form-title').textContent = 'Editar actividad';
   document.getElementById('act-submit-btn').textContent = 'Guardar cambios';
   document.getElementById('act-cancel-btn').classList.remove('hidden-el');
@@ -448,6 +477,34 @@ function cancelActivityEdit() {
   document.getElementById('activity-form-title').textContent = 'Nueva actividad';
   document.getElementById('act-submit-btn').textContent = 'Crear actividad';
   document.getElementById('act-cancel-btn').classList.add('hidden-el');
+}
+
+async function showActivityStaff(id, nombre) {
+  const box = document.getElementById('activity-staff-box');
+  const title = document.getElementById('activity-staff-title');
+  const list = document.getElementById('activity-staff-list');
+  box.classList.remove('hidden-el');
+  document.getElementById('staff-activity-id').value = id;
+  title.textContent = `Staff de ${nombre}`;
+  list.innerHTML = '<li class="muted">Cargando...</li>';
+  try {
+    const { staff } = await api(`/activities/${id}/staff`);
+    list.innerHTML = staff.length
+      ? staff.map(s => `
+        <li style="margin-bottom:6px;">
+          ${escapeHtml(s.nombre)}${s.cargo ? ` — ${escapeHtml(s.cargo)}` : ''}${s.telefono ? ` — ${escapeHtml(s.telefono)}` : ''}
+          <button class="btn-danger" style="margin-left:8px;" onclick="deleteActivityStaff(${s.id}, ${id}, '${escapeHtml(nombre).replace(/'/g, "\\'")}')">Borrar</button>
+        </li>`).join('')
+      : '<li class="muted">Todavía no hay nadie cargado.</li>';
+  } catch (e) {
+    list.innerHTML = `<li class="muted">${escapeHtml(e.message)}</li>`;
+  }
+}
+
+async function deleteActivityStaff(staffId, activityId, nombre) {
+  if (!confirm('¿Borrar a esta persona del staff?')) return;
+  await api(`/activities/staff/${staffId}`, { method: 'DELETE' });
+  showActivityStaff(activityId, nombre);
 }
 
 function startNewsEdit(id, title, body, image) {
@@ -696,6 +753,9 @@ document.getElementById('form-admin-activity').addEventListener('submit', async 
   const body = {
     nombre: document.getElementById('act-nombre').value.trim(),
     descripcion: document.getElementById('act-descripcion').value.trim(),
+    horario: document.getElementById('act-horario').value.trim(),
+    telefono_contacto: document.getElementById('act-telefono').value.trim(),
+    imagen_url: document.getElementById('act-imagen').value.trim(),
   };
   if (id) {
     await api(`/activities/${id}`, { method: 'PUT', body });
@@ -704,6 +764,22 @@ document.getElementById('form-admin-activity').addEventListener('submit', async 
   }
   cancelActivityEdit();
   loadAdminTab('actividades');
+});
+
+document.getElementById('form-admin-staff').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const activityId = document.getElementById('staff-activity-id').value;
+  const activity = activitiesCache.find(a => String(a.id) === String(activityId));
+  const body = {
+    nombre: document.getElementById('staff-nombre').value.trim(),
+    cargo: document.getElementById('staff-cargo').value.trim(),
+    telefono: document.getElementById('staff-telefono').value.trim(),
+    foto_url: document.getElementById('staff-foto').value.trim(),
+  };
+  await api(`/activities/${activityId}/staff`, { method: 'POST', body });
+  this.reset();
+  document.getElementById('staff-activity-id').value = activityId;
+  showActivityStaff(activityId, activity ? activity.nombre : '');
 });
 
 function parseMembersCsv(text) {

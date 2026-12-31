@@ -523,15 +523,36 @@
             <form id="form-admin-activity">
               <input type="hidden" id="act-id" value="">
               <div class="form-group"><label>Nombre</label><input id="act-nombre" type="text" required placeholder="Ej: Fútbol 11"></div>
-              <div class="form-group"><label>Horario / descripción</label><textarea id="act-descripcion" rows="2" placeholder="Ej: Entrenamientos martes y jueves 18:00hs"></textarea></div>
+              <div class="form-group"><label>Descripción</label><textarea id="act-descripcion" rows="2" placeholder="Ej: Categoría libre, cancha de césped sintético"></textarea></div>
+              <div class="form-row-2">
+                <div class="form-group"><label>Horario de entrenamiento</label><input id="act-horario" type="text" placeholder="Ej: Lunes y Miércoles 18:00 a 20:00"></div>
+                <div class="form-group"><label>Teléfono de contacto</label><input id="act-telefono" type="text" placeholder="Ej: 011 6737 8431"></div>
+              </div>
+              <div class="form-group"><label>URL de foto</label><input id="act-imagen" type="url" placeholder="https://..."></div>
               <button type="submit" id="act-submit-btn" class="btn-primary">Crear actividad</button>
               <button type="button" id="act-cancel-btn" class="btn-secondary hidden-el" onclick="cancelActivityEdit()">Cancelar edición</button>
             </form>
           </div>
-          <div class="table-wrap"><table class="data-table" id="admin-activities-table"><thead><tr><th>Nombre</th><th>Horario / descripción</th><th>Inscriptos</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="table-wrap"><table class="data-table" id="admin-activities-table"><thead><tr><th>Nombre</th><th>Horario</th><th>Inscriptos</th><th></th></tr></thead><tbody></tbody></table></div>
           <div id="activity-roster" class="admin-card hidden-el" style="margin-top:16px;">
             <h3 id="activity-roster-title"></h3>
             <ul id="activity-roster-list"></ul>
+          </div>
+          <div id="activity-staff-box" class="admin-card hidden-el" style="margin-top:16px;">
+            <h3 id="activity-staff-title"></h3>
+            <ul id="activity-staff-list"></ul>
+            <form id="form-admin-staff" style="margin-top:14px;">
+              <input type="hidden" id="staff-activity-id" value="">
+              <div class="form-row-2">
+                <div class="form-group"><label>Nombre</label><input id="staff-nombre" type="text" required></div>
+                <div class="form-group"><label>Cargo</label><input id="staff-cargo" type="text" placeholder="Ej: Profesor, DT"></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label>Teléfono</label><input id="staff-telefono" type="text"></div>
+                <div class="form-group"><label>URL de foto</label><input id="staff-foto" type="url"></div>
+              </div>
+              <button type="submit" class="btn-primary">Agregar al staff</button>
+            </form>
           </div>
         </div>
 

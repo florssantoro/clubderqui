@@ -230,6 +230,32 @@ test('inscripción y baja a una actividad', async () => {
   assert.equal(list.body.activities.find(a => a.id === actId).enrolled, false);
 });
 
+test('staff por actividad: alta, listado público y permisos', async () => {
+  const admin = await makeSuperadmin('super5@test.com');
+  const act = await admin.post('/api/activities', {
+    nombre: 'Rugby de prueba', horario: 'Sábados 10 a 12', telefono_contacto: '011-0000', imagen_url: 'https://x/foto.jpg',
+  });
+  const actId = act.body.activity.id;
+  assert.equal(act.body.activity.horario, 'Sábados 10 a 12');
+
+  const socio = makeClient();
+  assert.equal((await socio.post(`/api/activities/${actId}/staff`, { nombre: 'Alguien' })).status, 401);
+
+  const created = await admin.post(`/api/activities/${actId}/staff`, { nombre: 'Juan Coach', cargo: 'Entrenador', telefono: '011-1111' });
+  assert.equal(created.status, 201);
+  const staffId = created.body.staff.id;
+
+  const publicView = await socio.get(`/api/activities/${actId}/staff`);
+  assert.equal(publicView.status, 200);
+  assert.equal(publicView.body.staff.length, 1);
+  assert.equal(publicView.body.staff[0].nombre, 'Juan Coach');
+
+  assert.equal((await socio.del(`/api/activities/staff/${staffId}`)).status, 401);
+  assert.equal((await admin.del(`/api/activities/staff/${staffId}`)).status, 200);
+  const afterDelete = await socio.get(`/api/activities/${actId}/staff`);
+  assert.equal(afterDelete.body.staff.length, 0);
+});
+
 test('pago simulado activa la cuota', async () => {
   const socio = makeClient();
   await socio.post('/api/auth/register', {
