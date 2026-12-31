@@ -98,6 +98,14 @@ test('registro rechaza email inválido y email duplicado', async () => {
   assert.equal(dup.status, 409);
 });
 
+test('registro rechaza contraseña demasiado corta', async () => {
+  const client = makeClient();
+  const r = await client.post('/api/auth/register', {
+    nombre: 'Corta', apellido: 'Clave', email: 'claveCorta@test.com', password: 'abc',
+  });
+  assert.equal(r.status, 400);
+});
+
 test('login con contraseña incorrecta falla, y se frena tras muchos intentos', async () => {
   const client = makeClient();
   await client.post('/api/auth/register', {

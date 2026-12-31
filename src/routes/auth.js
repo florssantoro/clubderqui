@@ -43,6 +43,9 @@ router.post('/register', (req, res) => {
   if (!isValidEmail(email)) {
     return res.status(400).json({ error: 'El email no parece válido.' });
   }
+  if (password.length < 4) {
+    return res.status(400).json({ error: 'La contraseña es muy corta.' });
+  }
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.trim().toLowerCase());
   if (existing) {
     return res.status(409).json({ error: 'Ya existe una cuenta con ese email.' });
