@@ -502,7 +502,15 @@ async function loadAdminTab(tab) {
 
     document.getElementById('payments-export-btn').onclick = () => {
       const header = 'fecha,socio,email,plan,medio,estado,monto,factura_numero,factura_cae,email_enviado';
-      const csvEscape = (v) => `"${String(v).replace(/"/g, '""')}"`;
+      // El nombre de un socio lo carga él mismo al registrarse: si empezara con
+      // =, +, -, @ o un tab, Excel/Sheets puede interpretarlo como una fórmula
+      // al abrir el CSV ("CSV injection"). Anteponerle una comilla simple lo
+      // deja como texto, sin cambiar lo que el archivo dice.
+      const csvEscape = (v) => {
+        let s = String(v);
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return `"${s.replace(/"/g, '""')}"`;
+      };
       const rows = payments.map(p => [
         p.created_at, `${p.nombre} ${p.apellido}`, p.email, p.plan, p.metodo, p.status,
         p.monto ?? '', p.factura_numero ?? '', p.factura_cae ?? '', p.invoice_email_sent ? 'si' : 'no',
