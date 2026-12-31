@@ -124,7 +124,9 @@ async function renderActivities() {
       <div class="activity-card">
         <h3>${escapeHtml(a.nombre)}</h3>
         <p>${escapeHtml(a.descripcion || '')}</p>
-        <button onclick="enroll(${a.id})" ${a.enrolled ? 'disabled' : ''} class="btn-enroll ${a.enrolled ? 'enrolled' : ''}">${a.enrolled ? '✓ Inscripto' : 'Inscribirme'}</button>
+        ${a.enrolled
+          ? `<button onclick="unenroll(${a.id})" class="btn-secondary">Dar de baja</button>`
+          : `<button onclick="enroll(${a.id})" class="btn-enroll">Inscribirme</button>`}
       </div>`).join('');
   } catch (e) { wrap.innerHTML = '<p class="muted">No se pudieron cargar las actividades.</p>'; }
 }
@@ -133,6 +135,14 @@ async function enroll(activityId) {
   if (!currentUser) { location.hash = 'ingresar'; return; }
   try {
     await api(`/activities/${activityId}/enroll`, { method: 'POST' });
+    await renderActivities();
+  } catch (e) { alert(e.message); }
+}
+
+async function unenroll(activityId) {
+  if (!confirm('¿Dar de baja esta actividad?')) return;
+  try {
+    await api(`/activities/${activityId}/enroll`, { method: 'DELETE' });
     await renderActivities();
   } catch (e) { alert(e.message); }
 }
@@ -167,7 +177,7 @@ async function renderPerfil() {
     const mine = activities.filter(a => a.enrolled);
     const actList = document.getElementById('perfil-actividades');
     actList.innerHTML = mine.length
-      ? mine.map(a => `<li><span class="check">✓</span> ${escapeHtml(a.nombre)}</li>`).join('')
+      ? mine.map(a => `<li><span class="check">✓</span> ${escapeHtml(a.nombre)} <button onclick="unenroll(${a.id}).then(renderPerfil)" class="link-more" style="background:none;border:none;cursor:pointer;color:#dc2626;">Dar de baja</button></li>`).join('')
       : '<li style="color:#9ca3af;">Todavía no te inscribiste a ninguna actividad. <a href="#deportes" class="link-more">Ver actividades →</a></li>';
   } catch (e) { /* ignore */ }
 }

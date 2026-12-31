@@ -32,6 +32,11 @@ router.post('/:id/enroll', requireLogin, (req, res) => {
   res.json({ ok: true });
 });
 
+router.delete('/:id/enroll', requireLogin, (req, res) => {
+  db.prepare('DELETE FROM enrollments WHERE user_id = ? AND activity_id = ?').run(req.user.id, req.params.id);
+  res.json({ ok: true });
+});
+
 router.post('/', requireRole('superadmin'), (req, res) => {
   const { nombre, descripcion } = req.body || {};
   if (!nombre) return res.status(400).json({ error: 'Falta el nombre de la actividad.' });
