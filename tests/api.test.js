@@ -433,3 +433,13 @@ test('recuperar contraseña: no revela si el email existe o no', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.ok, true, 'la respuesta debería ser igual exista o no la cuenta');
 });
+
+test('en producción, arrancar sin SESSION_SECRET falla en vez de usar un secreto por defecto', () => {
+  const { spawnSync } = require('node:child_process');
+  const result = spawnSync(process.execPath, ['-e', "require('./src/server')"], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, NODE_ENV: 'production', SESSION_SECRET: '', CLUBDERQUI_DB_FILE: TEST_DB },
+  });
+  assert.notEqual(result.status, 0, 'el proceso debería fallar al arrancar');
+  assert.match(result.stderr.toString(), /SESSION_SECRET/);
+});

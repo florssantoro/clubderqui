@@ -13,6 +13,10 @@ const activitiesRoutes = require('./routes/activities');
 const membersRoutes = require('./routes/members');
 const paymentsRoutes = require('./routes/payments');
 
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  throw new Error('Falta SESSION_SECRET: es obligatorio definirlo para correr esto en producción.');
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -24,12 +28,23 @@ app.use((req, res, next) => {
   next();
 });
 
+// Necesario para que "secure: true" en la cookie funcione bien detrás de un
+// proxy (nginx, Cloudflare, etc.), algo típico al mudar esto a un hosting real.
+if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+
 app.use(express.json());
 app.use(session({
   secret: process.env.SESSION_SECRET || 'clubderqui-dev-secret-cambiar-en-produccion',
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, maxAge: 1000 * 60 * 60 * 24 * 7 },
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    // Si forzáramos "secure" siempre, la sesión no andaría corriendo esto
+    // en localhost por http. Se activa sola al desplegar con HTTPS real.
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+  },
 }));
 app.use(attachUser);
 

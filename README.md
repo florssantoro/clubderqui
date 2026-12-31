@@ -163,6 +163,19 @@ El panel de Administración, pestaña "Pagos", siempre muestra si cada pago
 generó factura (con su CAE) o recibo, y si el email se mandó de verdad o
 quedó pendiente de una cuenta real.
 
+## Variables para correr esto en un hosting real (no solo local)
+
+```
+NODE_ENV=production          # activa la cookie de sesión "secure" (requiere HTTPS) y exige SESSION_SECRET
+SESSION_SECRET=algo-largo-y-aleatorio-elegido-una-sola-vez
+TRUST_PROXY=true             # solo si queda detrás de un proxy (nginx, Cloudflare, etc.)
+PUBLIC_BASE_URL=https://clubderqui.org.ar   # para que los links de Mercado Pago y de recuperar contraseña apunten bien
+```
+
+Local, en tu computadora, ninguna de estas hace falta: el servidor arranca
+igual, sin `NODE_ENV=production`, por http y con un secreto de sesión por
+defecto (obviamente no apto para producción real).
+
 ## Roles y qué puede hacer cada uno
 
 - **Socio**: ve su perfil, se inscribe a actividades, paga la cuota (real con
