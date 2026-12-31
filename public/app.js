@@ -275,8 +275,17 @@ async function deleteNews(id) { await api(`/news/${id}`, { method: 'DELETE' }); 
 async function deleteFixture(id) { await api(`/fixtures/${id}`, { method: 'DELETE' }); loadAdminTab('fixtures'); }
 async function deleteEvent(id) { await api(`/events/${id}`, { method: 'DELETE' }); loadAdminTab('eventos'); }
 
+/* ---------- Colegio (tabs estáticas) ---------- */
+function setColegioTab(tab) {
+  document.querySelectorAll('.colegio-panel').forEach(p => p.classList.add('hidden-el'));
+  document.getElementById('colegio-panel-' + tab).classList.remove('hidden-el');
+  ['inicio', 'multimedia', 'noticias'].forEach(t => {
+    document.getElementById('colegio-tab-' + t).classList.toggle('active', t === tab);
+  });
+}
+
 /* ---------- Router ---------- */
-const VALID_VIEWS = ['home','socios','deportes','noticias','eventos','ingresar','perfil','pagar-cuota','admin'];
+const VALID_VIEWS = ['home','institucional','socios','deportes','noticias','eventos','multimedia','colegio','ingresar','perfil','pagar-cuota','admin'];
 
 function showView(name) {
   if (!VALID_VIEWS.includes(name)) name = 'home';
@@ -295,6 +304,7 @@ function showView(name) {
   if (name === 'perfil') renderPerfil();
   if (name === 'pagar-cuota') renderPagarCuota();
   if (name === 'admin') renderAdmin();
+  if (name === 'colegio') setColegioTab('inicio');
 }
 
 function route() {

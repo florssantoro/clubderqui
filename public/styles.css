@@ -139,7 +139,7 @@ nav.desktop-nav { display: none; align-items: center; gap: 22px; }
 .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .error-text { color: #dc2626; font-size: 13px; margin-top: 10px; }
 .ok-text { color: #059669; font-size: 13px; margin-top: 10px; }
-.hidden-el { display: none; }
+.hidden-el { display: none !important; }
 .btn-full { width: 100%; }
 
 .profile-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 32px; }
