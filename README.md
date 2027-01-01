@@ -176,29 +176,44 @@ Local, en tu computadora, ninguna de estas hace falta: el servidor arranca
 igual, sin `NODE_ENV=production`, por http y con un secreto de sesión por
 defecto (obviamente no apto para producción real).
 
-## Subirlo a un servidor real (AWS Lightsail paso a paso)
+## Subirlo a un servidor real (AWS EC2 paso a paso)
 
-Esto asume que ya conseguiste acceso a AWS y, si vas a usar el dominio real,
-acceso a la gestión de DNS de `clubderqui.org.ar` (ver más abajo qué pedir).
+Esto asume que ya tenés cuenta de AWS y, si vas a usar el dominio real, acceso
+a la gestión de DNS de `clubderqui.org.ar` (ver más abajo qué pedir).
 Recomendado: probar primero en un subdominio (`nuevo.clubderqui.org.ar`) antes
 de reemplazar el sitio oficial.
 
-Por qué Lightsail y no EC2 a mano: mismo AWS, pero con precio fijo mensual y
-mucha menos configuración de red para arrancar.
-
-1. **Crear la instancia**: AWS Lightsail → Crear instancia → Linux/Unix →
-   sistema operativo "Ubuntu" (no uses el blueprint de WordPress) → el plan
-   más chico alcanza de sobra para un club. Anotá la IP pública que te asigna.
-2. **Conectarte por SSH** (Lightsail tiene un botón de terminal en el
-   navegador, o `ssh ubuntu@<IP>` con la clave que descargaste al crearla).
-3. **Instalar Node.js y git**:
+1. **Crear una instancia nueva, dedicada a este sitio** (no reutilices una que
+   ya tenga otra cosa corriendo): EC2 → Launch instance →
+   - **Nombre**: `clubderqui-web` o similar.
+   - **AMI**: Ubuntu Server 24.04 LTS (la opción marcada "Free tier eligible").
+   - **Tipo de instancia**: `t3.micro` alcanza de sobra para un club (y entra
+     en la capa gratuita si tu cuenta todavía la tiene).
+   - **Key pair**: creá una nueva (o usá una que ya tengas) y guardá el
+     archivo `.pem` — es tu única forma de entrar por SSH, no hay
+     contraseña.
+   - **Network settings → Firewall (security groups)**: marcá "Allow SSH
+     traffic" (desde tu IP, no "Anywhere" si podés evitarlo), "Allow HTTP
+     traffic" y "Allow HTTPS traffic". Esto abre los puertos 22, 80 y 443.
+   - Lanzar la instancia y anotar su **IP pública**.
+2. **Asignarle una IP elástica** (para que no cambie si la reiniciás): EC2 →
+   Elastic IPs → Allocate → Associate a la instancia que acabás de crear. Sin
+   esto, cada reinicio de la instancia le cambia la IP pública y hay que
+   volver a apuntar el DNS.
+3. **Conectarte por SSH** desde tu computadora:
+   ```
+   ssh -i "ruta/a/tu-clave.pem" ubuntu@<IP-elástica>
+   ```
+   (en Windows, con la clave `.pem` abierta en PowerShell o con PuTTY si
+   preferís esa vía).
+4. **Instalar Node.js y git**:
    ```
    sudo apt update && sudo apt install -y nodejs npm git nginx
    ```
    (si `apt` trae una versión de Node muy vieja, usar
    [nodesource](https://github.com/nodesource/distributions) para instalar
    Node 20 o 22).
-4. **Clonar el proyecto y configurarlo**:
+5. **Clonar el proyecto y configurarlo**:
    ```
    git clone https://github.com/florssantoro/clubderqui.git
    cd clubderqui
@@ -207,7 +222,7 @@ mucha menos configuración de red para arrancar.
    nano .env        # completar SESSION_SECRET y lo demás que corresponda
    npm run seed     # solo la primera vez, para crear la base con los usuarios iniciales
    ```
-5. **Dejarlo corriendo siempre** (con `systemd`, para que arranque solo si el
+6. **Dejarlo corriendo siempre** (con `systemd`, para que arranque solo si el
    servidor se reinicia):
    ```
    sudo cp deploy/clubderqui.service /etc/systemd/system/
@@ -216,31 +231,39 @@ mucha menos configuración de red para arrancar.
    sudo systemctl enable --now clubderqui
    sudo systemctl status clubderqui   # tiene que decir "active (running)"
    ```
-6. **Poner nginx delante** (para que el sitio se vea en el puerto 80/443 en
+7. **Poner nginx delante** (para que el sitio se vea en el puerto 80/443 en
    vez del 3000, y para poder agregar HTTPS):
    ```
    sudo cp deploy/nginx-clubderqui.conf /etc/nginx/sites-available/clubderqui
    sudo ln -s /etc/nginx/sites-available/clubderqui /etc/nginx/sites-enabled/
    sudo nginx -t && sudo systemctl reload nginx
    ```
-7. **Activar HTTPS** (gratis, con Let's Encrypt):
+8. **Activar HTTPS** (gratis, con Let's Encrypt):
    ```
    sudo apt install -y certbot python3-certbot-nginx
    sudo certbot --nginx -d clubderqui.org.ar -d www.clubderqui.org.ar
    ```
-8. **Apuntar el dominio acá**: en la gestión de DNS, crear un registro A que
-   apunte `clubderqui.org.ar` (o el subdominio de prueba) a la IP pública de
-   la instancia de Lightsail. En Lightsail conviene además asignarle una
-   "IP estática" (son gratis mientras estén en uso) para que esa IP no
-   cambie si reiniciás la instancia.
+9. **Apuntar el dominio acá**: en la gestión de DNS, crear un registro A que
+   apunte `clubderqui.org.ar` (o el subdominio de prueba) a la IP elástica de
+   la instancia.
 
 Para actualizar el sitio más adelante (cada vez que yo te traiga cambios
 nuevos): `cd clubderqui && git pull && npm install && sudo systemctl restart
 clubderqui`.
 
+### Que la base de datos quede segura ahí (no en tu compu)
+
+Una vez desplegado, el archivo de la base (`data/club.db`) vive en el disco de
+la instancia EC2, no en tu computadora — eso ya resuelve lo de "no correr
+localmente". Para que además esté respaldada, lo más simple con EC2 es dejar
+programado un snapshot automático del volumen (EC2 → Elastic Block Store →
+Lifecycle Manager → crear una política que saque una foto diaria del disco de
+la instancia). Así, si algo se rompe, se puede restaurar el disco entero tal
+como estaba el día anterior.
+
 ### Qué pedir, concretamente, para poder hacer todo esto
 
-- Acceso a la cuenta de AWS (o que te den de alta un usuario ahí).
+- Acceso a la cuenta de AWS (si todavía no lo tenés vos directamente).
 - Acceso a donde se gestiona el DNS de `clubderqui.org.ar` — puede estar en
   el hosting actual, en NIC Argentina (el registrador de dominios `.org.ar`)
   o en otro proveedor. Si no sabés dónde es, preguntá puntualmente "¿dónde
